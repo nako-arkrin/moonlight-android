@@ -7,6 +7,7 @@ import android.os.Build;
 import android.preference.PreferenceManager;
 import android.view.Display;
 
+import com.limelight.binding.input.CommandKeyMapping;
 import com.limelight.nvstream.jni.MoonBridge;
 
 public class PreferenceConfiguration {
@@ -141,6 +142,13 @@ public class PreferenceConfiguration {
     public boolean mouseEmulation;
     public AnalogStickForScrolling analogStickForScrolling;
     public boolean mouseNavButtons;
+    public String commandKey;
+    public float pointerSpeed;
+    public float scrollSpeed;
+    public boolean naturalScrolling;
+    public boolean touchpadTap;
+    public boolean swapMouseButtons;
+    public boolean rootRawInput;
     public boolean unlockFps;
     public boolean vibrateOsc;
     public boolean vibrateFallbackToDevice;
@@ -587,6 +595,13 @@ public class PreferenceConfiguration {
         config.bindAllUsb = prefs.getBoolean(BIND_ALL_USB_STRING, DEFAULT_BIND_ALL_USB);
         config.mouseEmulation = prefs.getBoolean(MOUSE_EMULATION_STRING, DEFAULT_MOUSE_EMULATION);
         config.mouseNavButtons = prefs.getBoolean(MOUSE_NAV_BUTTONS_STRING, DEFAULT_MOUSE_NAV_BUTTONS);
+        config.commandKey = prefs.getString(CommandKeyMapping.PREFERENCE_KEY, null);
+        config.pointerSpeed = prefs.getInt("pointer_speed", 100) / 100f;
+        config.scrollSpeed = prefs.getInt("scroll_speed", 100) / 100f;
+        config.naturalScrolling = prefs.getBoolean("natural_scrolling", false);
+        config.touchpadTap = prefs.getBoolean("touchpad_tap", true);
+        config.swapMouseButtons = prefs.getBoolean("swap_mouse_buttons", false);
+        config.rootRawInput = prefs.getBoolean("root_raw_input", false);
         config.unlockFps = prefs.getBoolean(UNLOCK_FPS_STRING, DEFAULT_UNLOCK_FPS);
         config.vibrateOsc = prefs.getBoolean(VIBRATE_OSC_PREF_STRING, DEFAULT_VIBRATE_OSC);
         config.vibrateFallbackToDevice = prefs.getBoolean(VIBRATE_FALLBACK_PREF_STRING, DEFAULT_VIBRATE_FALLBACK);

@@ -34,3 +34,17 @@ ifeq (root,$(PRODUCT_FLAVOR))
     include $(BUILD_SYSTEM)/build-module.mk
 endif
 
+include $(CLEAR_VARS)
+LOCAL_MODULE := raw_input_reader
+LOCAL_SRC_FILES := ../raw_input/raw_input_reader.c
+LOCAL_BUILD_SCRIPT := BUILD_EXECUTABLE
+LOCAL_MAKEFILE := $(local-makefile)
+
+$(call check-defined-LOCAL_MODULE,$(LOCAL_BUILD_SCRIPT))
+$(call check-LOCAL_MODULE,$(LOCAL_BUILD_SCRIPT))
+$(call check-LOCAL_MODULE_FILENAME)
+my := TARGET_
+$(call handle-module-filename,lib,$(TARGET_SONAME_EXTENSION))
+$(call handle-module-built)
+LOCAL_MODULE_CLASS := EXECUTABLE
+include $(BUILD_SYSTEM)/build-module.mk

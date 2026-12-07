@@ -1,5 +1,7 @@
 package com.limelight.binding.input.evdev;
 
+import android.media.AudioManager;
+import android.os.Build;
 import android.view.KeyEvent;
 
 public class EvdevTranslator {
@@ -107,7 +109,7 @@ public class EvdevTranslator {
         KeyEvent.KEYCODE_SYSRQ,
         KeyEvent.KEYCODE_ALT_RIGHT,
         0, //KeyEvent.VK_LINEFEED,
-        KeyEvent.KEYCODE_HOME,
+        KeyEvent.KEYCODE_MOVE_HOME,
         KeyEvent.KEYCODE_DPAD_UP,
         KeyEvent.KEYCODE_PAGE_UP,
         KeyEvent.KEYCODE_DPAD_LEFT,
@@ -128,9 +130,48 @@ public class EvdevTranslator {
         0, //KeyEvent.VK_SCALE, /* AL Compiz Scale (Expose) */
     };
 
+    static int translateLocalKeyCode(int evdevKeyCode) {
+        switch (evdevKeyCode) {
+            case 113: return KeyEvent.KEYCODE_VOLUME_MUTE;
+            case 114: return KeyEvent.KEYCODE_VOLUME_DOWN;
+            case 115: return KeyEvent.KEYCODE_VOLUME_UP;
+            case 116: return KeyEvent.KEYCODE_POWER;
+            case 142: return KeyEvent.KEYCODE_SLEEP;
+            case 143: return KeyEvent.KEYCODE_WAKEUP;
+            case 224: return KeyEvent.KEYCODE_BRIGHTNESS_DOWN;
+            case 225: return KeyEvent.KEYCODE_BRIGHTNESS_UP;
+            case 248: return KeyEvent.KEYCODE_MUTE;
+            default: return KeyEvent.KEYCODE_UNKNOWN;
+        }
+    }
+
+    static int localVolumeDirection(int key, boolean repeat, int sdkVersion) {
+        switch (key) {
+            case KeyEvent.KEYCODE_VOLUME_UP: return AudioManager.ADJUST_RAISE;
+            case KeyEvent.KEYCODE_VOLUME_DOWN: return AudioManager.ADJUST_LOWER;
+            case KeyEvent.KEYCODE_VOLUME_MUTE:
+                return !repeat && sdkVersion >= Build.VERSION_CODES.M ?
+                        AudioManager.ADJUST_TOGGLE_MUTE : AudioManager.ADJUST_SAME;
+            default: return AudioManager.ADJUST_SAME;
+        }
+    }
+
     public static short translateEvdevKeyCode(short evdevKeyCode) {
-        if (evdevKeyCode < EVDEV_KEY_CODES.length) {
+        if (evdevKeyCode >= 0 && evdevKeyCode < EVDEV_KEY_CODES.length) {
             return EVDEV_KEY_CODES[evdevKeyCode];
+        }
+        switch (evdevKeyCode) {
+            case 125: return KeyEvent.KEYCODE_META_LEFT;
+            case 126: return KeyEvent.KEYCODE_META_RIGHT;
+            case 127:
+            case 139: return KeyEvent.KEYCODE_MENU;
+            case 163: return KeyEvent.KEYCODE_MEDIA_NEXT;
+            case 164: return KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            case 165: return KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            case 166: return KeyEvent.KEYCODE_MEDIA_STOP;
+        }
+        if (evdevKeyCode >= 183 && evdevKeyCode <= 194) {
+            return (short) (KeyEvent.KEYCODE_F13 + evdevKeyCode - 183);
         }
 
         return 0;

@@ -9,6 +9,7 @@ import android.media.MediaCodecInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Handler;
 import android.os.Vibrator;
 import android.preference.CheckBoxPreference;
@@ -22,6 +23,7 @@ import android.util.DisplayMetrics;
 import android.util.Range;
 import android.view.Display;
 import android.view.DisplayCutout;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,6 +32,7 @@ import android.view.WindowInsets;
 import com.limelight.LimeLog;
 import com.limelight.PcView;
 import com.limelight.R;
+import com.limelight.binding.input.CommandKeyMapping;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.UiHelper;
@@ -122,6 +125,9 @@ public class StreamSettings extends Activity {
     }
 
     public static class SettingsFragment extends PreferenceFragment {
+        private InputDiagnosticsDialog inputDiagnostics;
+        private static final String COMMAND_KEY_CODE_PREF = "command_key_code";
+        private static final String COMMAND_SCAN_CODE_PREF = "command_scan_code";
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
 
@@ -270,11 +276,83 @@ public class StreamSettings extends Activity {
             return view;
         }
 
+        private void updateCommandKeySummary(Preference preference, SharedPreferences prefs) {
+            if (!prefs.contains(CommandKeyMapping.PREFERENCE_KEY)) {
+                preference.setSummary(R.string.summary_command_key);
+            }
+            else if (!prefs.contains(COMMAND_KEY_CODE_PREF)) {
+                preference.setSummary(R.string.summary_command_key_configured);
+            }
+            else {
+                String keyName = KeyEvent.keyCodeToString(prefs.getInt(COMMAND_KEY_CODE_PREF, KeyEvent.KEYCODE_UNKNOWN));
+                int scanCode = prefs.getInt(COMMAND_SCAN_CODE_PREF, 0);
+                preference.setSummary(scanCode == 0 ?
+                        getString(R.string.summary_command_key_named, keyName) :
+                        getString(R.string.summary_command_key_named_scan, keyName, scanCode));
+            }
+        }
+
+        private void configureCommandKey() {
+            Preference preference = findPreference(CommandKeyMapping.PREFERENCE_KEY);
+            SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
+            updateCommandKeySummary(preference, prefs);
+
+            preference.setOnPreferenceClickListener(ignored -> {
+                final String[] pressedKey = new String[1];
+                new AlertDialog.Builder(getActivity())
+                        .setTitle(R.string.title_command_key)
+                        .setMessage(R.string.message_command_key)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setNeutralButton(R.string.reset_command_key, (dialog, which) -> {
+                            prefs.edit().remove(CommandKeyMapping.PREFERENCE_KEY)
+                                    .remove(COMMAND_KEY_CODE_PREF).remove(COMMAND_SCAN_CODE_PREF).apply();
+                            updateCommandKeySummary(preference, prefs);
+                        })
+                        .setOnKeyListener((dialog, keyCode, event) -> {
+                            String key = CommandKeyMapping.identify(event);
+                            if (key == null || (event.getAction() != KeyEvent.ACTION_DOWN &&
+                                                event.getAction() != KeyEvent.ACTION_UP)) {
+                                return false;
+                            }
+                            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                                pressedKey[0] = key;
+                            }
+                            else if (event.getAction() == KeyEvent.ACTION_UP && key.equals(pressedKey[0]) &&
+                                    !event.isCanceled()) {
+                                prefs.edit().putString(CommandKeyMapping.PREFERENCE_KEY, key)
+                                        .putInt(COMMAND_KEY_CODE_PREF, event.getKeyCode())
+                                        .putInt(COMMAND_SCAN_CODE_PREF, event.getScanCode()).apply();
+                                updateCommandKeySummary(preference, prefs);
+                                dialog.dismiss();
+                            }
+                            return true;
+                        })
+                        .show();
+                return true;
+            });
+        }
+
+        @Override
+        public void onStop() {
+            if (inputDiagnostics != null) {
+                inputDiagnostics.dismiss();
+                inputDiagnostics = null;
+            }
+            super.onStop();
+        }
+
         @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
 
             addPreferencesFromResource(R.xml.preferences);
+            configureCommandKey();
+            findPreference("input_diagnostics").setOnPreferenceClickListener(ignored -> {
+                inputDiagnostics = new InputDiagnosticsDialog(getActivity(),
+                        getPreferenceManager().getSharedPreferences().getBoolean("root_raw_input", false));
+                inputDiagnostics.show();
+                return true;
+            });
             PreferenceScreen screen = getPreferenceScreen();
 
             // hide on-screen controls category on non touch screen devices

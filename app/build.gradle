@@ -34,6 +34,7 @@ android {
             externalNativeBuild {
                 ndkBuild {
                     arguments "PRODUCT_FLAVOR=root"
+                    targets "moonlight-core", "evdev_reader", "raw_input_reader"
                 }
             }
 
@@ -46,6 +47,7 @@ android {
             externalNativeBuild {
                 ndkBuild {
                     arguments "PRODUCT_FLAVOR=nonRoot"
+                    targets "moonlight-core", "raw_input_reader"
                 }
             }
 
@@ -134,6 +136,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             // BouncyCastle includes duplicate LICENSE.md files
             excludes += '/META-INF/*.md'
@@ -148,6 +153,7 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp:5.5.0'
     implementation 'org.jmdns:jmdns:3.6.3'
     implementation 'com.github.cgutman:ShieldControllerExtensions:1.0.1'
+    testImplementation 'junit:junit:4.13.2'
 
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 }
