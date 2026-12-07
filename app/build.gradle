@@ -34,6 +34,7 @@ android {
             externalNativeBuild {
                 ndkBuild {
                     arguments "PRODUCT_FLAVOR=root"
+                    targets "moonlight-core", "evdev_reader", "raw_input_reader"
                 }
             }
 
@@ -46,6 +47,7 @@ android {
             externalNativeBuild {
                 ndkBuild {
                     arguments "PRODUCT_FLAVOR=nonRoot"
+                    targets "moonlight-core", "raw_input_reader"
                 }
             }
 
