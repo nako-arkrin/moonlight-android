@@ -121,6 +121,34 @@ public class TouchpadGesturesTest implements TouchpadGestures.Listener {
     }
 
     @Test
+    public void replacingTheMovingFingerKeepsDraggingWithoutAJump() {
+        frame(0, false, true, 10, 100, 100);
+        frame(230, false, true, 10, 100, 100, 20, 300, 150);
+        frame(250, false, true, 10, 100, 100, 20, 350, 150);
+        frame(260, false, true, 10, 100, 100);
+        frame(270, false, true, 30, 700, 400, 10, 100, 100);
+        assertEquals(50, movedX, 0);
+        assertEquals(0, movedY, 0);
+        assertEquals(1, presses);
+        assertEquals(0, releases);
+
+        frame(280, false, true, 30, 710, 380, 10, 100, 100);
+        assertEquals(60, movedX, 0);
+        assertEquals(-20, movedY, 0);
+
+        frame(290, false, true, 10, 100, 100, 40, 500, 600);
+        assertEquals(60, movedX, 0);
+        assertEquals(-20, movedY, 0);
+        frame(300, false, true, 10, 100, 100, 40, 510, 610);
+        assertEquals(70, movedX, 0);
+        assertEquals(-10, movedY, 0);
+        assertEquals(0, releases);
+        frame(310, false, true);
+        assertEquals(1, releases);
+        assertEquals(0, taps + rightTaps);
+    }
+
+    @Test
     public void untrackedContactsReleaseOnFirstLiftRatherThanReusingTheAnchorOrdinal() {
         frame(0, false, true, -1, 100, 100);
         frame(230, false, true, -1, 100, 100, -2, 300, 150);

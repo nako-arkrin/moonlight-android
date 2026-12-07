@@ -91,8 +91,9 @@ public final class TouchpadGestures {
             }
         }
         if (drag) {
+            int anchorIndex = contactIndex(anchorId);
             if (softDrag && hasPositions && count > 0 &&
-                    (!hasContact(anchorId) || (anchorId < 0 && count < fingers))) {
+                    (anchorIndex == -1 || (anchorId < 0 && count < fingers))) {
                 setPrimary(false);
                 drag = false;
                 fingers = mostFingers = count;
@@ -106,16 +107,16 @@ public final class TouchpadGestures {
             }
             dragEnded |= count == 0 || (!softDrag && !primary);
             setPrimary(!dragEnded);
-            if (!dragEnded && count == 2) {
-                for (int i = 0; i < contacts; i++) {
-                    if (ids[i] == movingId) {
-                        if (fingers == 2 && (xs[i] != lastX || ys[i] != lastY)) {
-                            listener.move(xs[i] - lastX, ys[i] - lastY);
-                        }
-                        lastX = xs[i];
-                        lastY = ys[i];
-                        break;
+            if (!dragEnded && hasPositions && count == 2) {
+                int movingIndex = anchorIndex == -1 ? contactIndex(movingId) : 1 - anchorIndex;
+                if (movingIndex != -1) {
+                    float xNow = xs[movingIndex], yNow = ys[movingIndex];
+                    if (fingers == 2 && movingId == ids[movingIndex] && (xNow != lastX || yNow != lastY)) {
+                        listener.move(xNow - lastX, yNow - lastY);
                     }
+                    movingId = ids[movingIndex];
+                    lastX = xNow;
+                    lastY = yNow;
                 }
             }
             fingers = count;
@@ -184,13 +185,13 @@ public final class TouchpadGestures {
         }
     }
 
-    private boolean hasContact(int id) {
+    private int contactIndex(int id) {
         for (int i = 0; i < contacts; i++) {
             if (ids[i] == id) {
-                return true;
+                return i;
             }
         }
-        return false;
+        return -1;
     }
 
     private boolean samePinchContacts(int count) {
