@@ -371,18 +371,6 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 translated = 0x2A;
                 break;
 
-            case KeyEvent.KEYCODE_VOLUME_MUTE:
-                translated = 0xAD;
-                break;
-
-            case KeyEvent.KEYCODE_VOLUME_DOWN:
-                translated = 0xAE;
-                break;
-
-            case KeyEvent.KEYCODE_VOLUME_UP:
-                translated = 0xAF;
-                break;
-
             case KeyEvent.KEYCODE_MEDIA_NEXT:
                 translated = 0xB0;
                 break;

@@ -56,6 +56,13 @@ public class PhysicalInputTest {
     }
 
     @Test
+    public void volumeKeysAreLeftToAndroid() {
+        assertEquals(0, KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_VOLUME_MUTE));
+        assertEquals(0, KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_VOLUME_DOWN));
+        assertEquals(0, KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_VOLUME_UP));
+    }
+
+    @Test
     public void scrollRetainsSignedSubstepsAndResets() {
         MouseScrollAccumulator scroll = new MouseScrollAccumulator();
         assertEquals(120, scroll.add(1));
