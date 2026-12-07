@@ -250,6 +250,8 @@
     <string name="title_command_key">Command 键</string>
     <string name="summary_command_key">使用默认的 Meta（Windows 或 Command）键，或指定其他按键。</string>
     <string name="summary_command_key_configured">已指定自定义按键。选择此项可更改或重置。</string>
+    <string name="summary_command_key_named">已指定：%1$s。选择此项可更改或重置。</string>
+    <string name="summary_command_key_named_scan">已指定：%1$s（扫描码 %2$d）。选择此项可更改或重置。</string>
     <string name="message_command_key">在外接键盘上按下并松开要用作 Command 的按键，例如 TNT Go 的锤子键。Android 可能会保留某些按键。</string>
     <string name="reset_command_key">使用默认值</string>
     <string name="summary_checkbox_absolute_mouse_mode">这可以使得鼠标加速在远程桌面使用中表现得更自然，但它与许多游戏不兼容。</string>

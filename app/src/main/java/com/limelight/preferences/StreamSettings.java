@@ -125,6 +125,8 @@ public class StreamSettings extends Activity {
     }
 
     public static class SettingsFragment extends PreferenceFragment {
+        private static final String COMMAND_KEY_CODE_PREF = "command_key_code";
+        private static final String COMMAND_SCAN_CODE_PREF = "command_scan_code";
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
 
@@ -273,12 +275,26 @@ public class StreamSettings extends Activity {
             return view;
         }
 
+        private void updateCommandKeySummary(Preference preference, SharedPreferences prefs) {
+            if (!prefs.contains(CommandKeyMapping.PREFERENCE_KEY)) {
+                preference.setSummary(R.string.summary_command_key);
+            }
+            else if (!prefs.contains(COMMAND_KEY_CODE_PREF)) {
+                preference.setSummary(R.string.summary_command_key_configured);
+            }
+            else {
+                String keyName = KeyEvent.keyCodeToString(prefs.getInt(COMMAND_KEY_CODE_PREF, KeyEvent.KEYCODE_UNKNOWN));
+                int scanCode = prefs.getInt(COMMAND_SCAN_CODE_PREF, 0);
+                preference.setSummary(scanCode == 0 ?
+                        getString(R.string.summary_command_key_named, keyName) :
+                        getString(R.string.summary_command_key_named_scan, keyName, scanCode));
+            }
+        }
+
         private void configureCommandKey() {
             Preference preference = findPreference(CommandKeyMapping.PREFERENCE_KEY);
             SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
-            if (prefs.contains(CommandKeyMapping.PREFERENCE_KEY)) {
-                preference.setSummary(R.string.summary_command_key_configured);
-            }
+            updateCommandKeySummary(preference, prefs);
 
             preference.setOnPreferenceClickListener(ignored -> {
                 final String[] pressedKey = new String[1];
@@ -287,8 +303,9 @@ public class StreamSettings extends Activity {
                         .setMessage(R.string.message_command_key)
                         .setNegativeButton(android.R.string.cancel, null)
                         .setNeutralButton(R.string.reset_command_key, (dialog, which) -> {
-                            prefs.edit().remove(CommandKeyMapping.PREFERENCE_KEY).apply();
-                            preference.setSummary(R.string.summary_command_key);
+                            prefs.edit().remove(CommandKeyMapping.PREFERENCE_KEY)
+                                    .remove(COMMAND_KEY_CODE_PREF).remove(COMMAND_SCAN_CODE_PREF).apply();
+                            updateCommandKeySummary(preference, prefs);
                         })
                         .setOnKeyListener((dialog, keyCode, event) -> {
                             String key = CommandKeyMapping.identify(event);
@@ -301,8 +318,10 @@ public class StreamSettings extends Activity {
                             }
                             else if (event.getAction() == KeyEvent.ACTION_UP && key.equals(pressedKey[0]) &&
                                     !event.isCanceled()) {
-                                prefs.edit().putString(CommandKeyMapping.PREFERENCE_KEY, key).apply();
-                                preference.setSummary(R.string.summary_command_key_configured);
+                                prefs.edit().putString(CommandKeyMapping.PREFERENCE_KEY, key)
+                                        .putInt(COMMAND_KEY_CODE_PREF, event.getKeyCode())
+                                        .putInt(COMMAND_SCAN_CODE_PREF, event.getScanCode()).apply();
+                                updateCommandKeySummary(preference, prefs);
                                 dialog.dismiss();
                             }
                             return true;

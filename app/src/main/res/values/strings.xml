@@ -202,6 +202,8 @@
     <string name="title_command_key">Command key</string>
     <string name="summary_command_key">Use the default Meta (Windows or Command) keys, or assign another key.</string>
     <string name="summary_command_key_configured">Custom key assigned. Select to change or reset it.</string>
+    <string name="summary_command_key_named">Assigned: %1$s. Select to change or reset it.</string>
+    <string name="summary_command_key_named_scan">Assigned: %1$s (scan code %2$d). Select to change or reset it.</string>
     <string name="message_command_key">Press and release the key to use as Command on the connected keyboard, such as the TNT Go hammer key. Android may reserve some keys.</string>
     <string name="reset_command_key">Use default</string>
     <string name="title_checkbox_mouse_nav_buttons">Enable back and forward mouse buttons</string>
