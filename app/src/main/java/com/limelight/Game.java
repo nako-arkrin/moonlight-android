@@ -8,6 +8,7 @@ import com.limelight.binding.input.ControllerHandler;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.binding.input.MouseScrollAccumulator;
 import com.limelight.binding.input.TouchpadGestures;
+import com.limelight.binding.input.TouchpadShortcut;
 import com.limelight.binding.input.capture.InputCaptureManager;
 import com.limelight.binding.input.capture.InputCaptureProvider;
 import com.limelight.binding.input.touch.AbsoluteTouchContext;
@@ -118,6 +119,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         @Override
         public void tap(boolean secondary) {
             sendTouchpadTap(secondary);
+        }
+
+        @Override
+        public void primaryButton(boolean down) {
+            sendPointerButton(MouseButtonPacket.BUTTON_LEFT, down);
+        }
+
+        @Override
+        public void pinch() {
+            sendTouchpadPinchShortcut();
         }
     });
 
@@ -1124,6 +1135,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     protected void onPause() {
         inputPaused = true;
         stopRawInput();
+        resetMouseGestures();
         if (isFinishing()) {
             // Stop any further input device notifications before we lose focus (and pointer capture)
             if (controllerHandler != null) {
@@ -1241,7 +1253,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 !hasWindowFocus() || !prefConfig.rootRawInput) {
             return;
         }
-        rawInputSession = new RawInputSession(this, prefConfig.commandKey, new RawInputSession.Listener() {
+        rawInputSession = new RawInputSession(this, prefConfig.commandKey, prefConfig.touchpadTap,
+                new RawInputSession.Listener() {
             @Override
             public void key(short keyCode, boolean down) {
                 keyboardEvent(down, keyCode);
@@ -1265,6 +1278,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             @Override
             public void tap(boolean secondary) {
                 sendTouchpadTap(secondary);
+            }
+
+            @Override
+            public void primaryButton(boolean down) {
+                sendPointerButton(MouseButtonPacket.BUTTON_LEFT, down);
+            }
+
+            @Override
+            public void pinch() {
+                sendTouchpadPinchShortcut();
             }
         }, () -> {
             stopRawInput();
@@ -1975,6 +1998,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             lastButtonState &= ~MotionEvent.BUTTON_PRIMARY;
         }
         syntheticPrimaryButtonDevice = null;
+        touchpadDeviceId = Integer.MIN_VALUE;
         verticalScroll.reset();
         horizontalScroll.reset();
         pointerRemainderX = pointerRemainderY = 0;
@@ -2036,38 +2060,77 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
     }
 
+    private void sendTouchpadPinchShortcut() {
+        TouchpadShortcut shortcut = prefConfig.touchpadPinchShortcut;
+        if (shortcut == null || getModifierState() != 0) {
+            return;
+        }
+        short key = keyboardTranslator.translate(shortcut.keyCode, -1);
+        for (PressedKey held : pressedKeyboardKeys.values()) {
+            if (held.translated == key) {
+                return;
+            }
+        }
+        int[] modifierKeys = {KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_CTRL_LEFT,
+                KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_META_LEFT};
+        int[] modifierFlags = {KeyboardPacket.MODIFIER_SHIFT, KeyboardPacket.MODIFIER_CTRL,
+                KeyboardPacket.MODIFIER_ALT, KeyboardPacket.MODIFIER_META};
+        byte modifiers = 0;
+        for (int i = 0; i < modifierKeys.length; i++) {
+            int flag = modifierFlags[i];
+            if ((shortcut.modifiers & flag) != 0) {
+                modifiers |= flag;
+                conn.sendKeyboardInput(keyboardTranslator.translate(modifierKeys[i], -1),
+                        KeyboardPacket.KEY_DOWN, modifiers, (byte) 0);
+            }
+        }
+        byte keyModifiers = (byte) (applyKeySpecificModifiers(shortcut.keyCode, modifiers) |
+                KeyboardTranslator.getKeyLocationModifiers(shortcut.keyCode));
+        conn.sendKeyboardInput(key, KeyboardPacket.KEY_DOWN, keyModifiers, (byte) 0);
+        conn.sendKeyboardInput(key, KeyboardPacket.KEY_UP, keyModifiers, (byte) 0);
+        for (int i = modifierKeys.length - 1; i >= 0; i--) {
+            int flag = modifierFlags[i];
+            if ((shortcut.modifiers & flag) != 0) {
+                modifiers &= ~flag;
+                conn.sendKeyboardInput(keyboardTranslator.translate(modifierKeys[i], -1),
+                        KeyboardPacket.KEY_UP, modifiers, (byte) 0);
+            }
+        }
+    }
+
     private boolean handleRawTouchpad(MotionEvent event) {
         int action = event.getActionMasked();
-        if (event.getSource() != InputDevice.SOURCE_TOUCHPAD || action == MotionEvent.ACTION_SCROLL ||
-                (event.getPointerCount() < 2 && event.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER)) {
+        int source = event.getSource();
+        if ((source != InputDevice.SOURCE_TOUCHPAD && source != InputDevice.SOURCE_MOUSE_RELATIVE) ||
+                action == MotionEvent.ACTION_SCROLL ||
+                (event.getPointerCount() < 2 && event.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER &&
+                        touchpadDeviceId != event.getDeviceId())) {
             return false;
         }
         if (touchpadDeviceId != event.getDeviceId() || action == MotionEvent.ACTION_CANCEL) {
             touchpadDeviceId = event.getDeviceId();
             touchpadGestures.reset();
         }
-        if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_HOVER_MOVE) {
-            return action == MotionEvent.ACTION_CANCEL;
+        if (action == MotionEvent.ACTION_CANCEL) {
+            touchpadDeviceId = Integer.MIN_VALUE;
+            return true;
         }
         int skip = action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP ?
                 event.getActionIndex() : -1;
-        int count = 0;
-        float x = 0, y = 0;
+        InputDevice device = event.getDevice();
+        InputDevice.MotionRange xr = device == null ? null : device.getMotionRange(MotionEvent.AXIS_X, source);
+        InputDevice.MotionRange yr = device == null ? null : device.getMotionRange(MotionEvent.AXIS_Y, source);
+        float sx = xr != null && xr.getRange() > 0 ? 1000 / xr.getRange() : 1;
+        float sy = yr != null && yr.getRange() > 0 ? 1000 / yr.getRange() : 1;
         for (int i = 0; i < event.getPointerCount(); i++) {
-            if (i != skip) {
-                count++;
-                x += event.getX(i);
-                y += event.getY(i);
+            if (i != skip && (action != MotionEvent.ACTION_HOVER_MOVE ||
+                    event.getToolType(i) == MotionEvent.TOOL_TYPE_FINGER)) {
+                touchpadGestures.addContact(event.getPointerId(i), event.getX(i) * sx, event.getY(i) * sy);
             }
         }
-        if (count != 0) {
-            InputDevice device = event.getDevice();
-            InputDevice.MotionRange xr = device == null ? null : device.getMotionRange(MotionEvent.AXIS_X, event.getSource());
-            InputDevice.MotionRange yr = device == null ? null : device.getMotionRange(MotionEvent.AXIS_Y, event.getSource());
-            x = x / count * (xr != null && xr.getRange() > 0 ? 1000 / xr.getRange() : 1);
-            y = y / count * (yr != null && yr.getRange() > 0 ? 1000 / yr.getRange() : 1);
-        }
-        touchpadGestures.update(count, x, y, event.getEventTime(), event.getButtonState() != 0);
+        int buttons = event.getButtonState();
+        touchpadGestures.finishFrame(event.getEventTime(), (buttons & MotionEvent.BUTTON_PRIMARY) != 0,
+                (buttons & ~MotionEvent.BUTTON_PRIMARY) != 0, prefConfig.touchpadTap);
         return true;
     }
 
@@ -2112,9 +2175,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 int buttonState = event.getButtonState();
                 int action = event.getActionMasked();
+                boolean rawTouchpad = handleRawTouchpad(event);
                 // Some touchpads report mouse taps as DOWN/UP without a primary button bit.
                 // Do not do this for raw touchpad coordinates (where DOWN is a finger contact).
-                if (eventSource == InputDevice.SOURCE_MOUSE ||
+                if (rawTouchpad) {
+                    buttonState &= ~MotionEvent.BUTTON_PRIMARY;
+                }
+                else if (eventSource == InputDevice.SOURCE_MOUSE ||
                         eventSource == InputDevice.SOURCE_MOUSE_RELATIVE || eventSource == 12290) {
                     if (prefConfig.touchpadTap && action == MotionEvent.ACTION_DOWN && buttonState == 0) {
                         syntheticPrimaryButtonDevice = event.getDeviceId();
@@ -2134,7 +2201,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // Always update the position before sending any button events. If we're
                 // dealing with a stylus without hover support, our position might be
                 // significantly different than before.
-                if (handleRawTouchpad(event)) {
+                if (rawTouchpad) {
                     // Motion was consumed by the contact recognizer; still process physical buttons below.
                 }
                 else if (inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
@@ -2175,7 +2242,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     updateMousePosition(view, event);
                 }
 
-                if (action == MotionEvent.ACTION_SCROLL) {
+                if (action == MotionEvent.ACTION_SCROLL &&
+                        !(event.getDeviceId() == touchpadDeviceId && touchpadGestures.suppressesScroll())) {
                     sendPointerScroll(event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL));
                 }
 
@@ -2506,6 +2574,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private void stopConnection() {
         stopRawInput();
         if (connecting || connected) {
+            resetMouseGestures();
             connecting = connected = false;
             updatePipAutoEnter();
 

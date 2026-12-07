@@ -204,6 +204,12 @@
     <string name="title_scroll_speed">Scroll speed</string>
     <string name="title_natural_scrolling">Natural scrolling</string>
     <string name="title_touchpad_tap">Touchpad tap-to-click</string>
+    <string name="title_touchpad_pinch_action">Three-finger pinch action</string>
+    <string name="summary_touchpad_pinch_action">Selected: %s. For Launchpad, bind Control+Shift+F4 to Show Launchpad in macOS Keyboard Shortcuts.</string>
+    <string name="touchpad_pinch_launchpad">Launchpad</string>
+    <string name="touchpad_pinch_none">None</string>
+    <string name="title_touchpad_pinch_shortcut">Custom shortcut</string>
+    <string name="summary_touchpad_pinch_shortcut">Press the shortcut on your external keyboard. Android may intercept system shortcuts.</string>
     <string name="title_swap_mouse_buttons">Swap left and right mouse buttons</string>
     <string name="title_root_raw_input">Root raw input</string>
     <string name="title_input_diagnostics">Input diagnostics</string>

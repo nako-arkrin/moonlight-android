@@ -33,6 +33,7 @@ import com.limelight.LimeLog;
 import com.limelight.PcView;
 import com.limelight.R;
 import com.limelight.binding.input.CommandKeyMapping;
+import com.limelight.binding.input.TouchpadShortcut;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.UiHelper;
@@ -332,6 +333,47 @@ public class StreamSettings extends Activity {
             });
         }
 
+        private void configureTouchpadPinch() {
+            ListPreference action = (ListPreference) findPreference(TouchpadShortcut.ACTION_PREF);
+            Preference custom = findPreference(TouchpadShortcut.CUSTOM_PREF);
+            SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
+            TouchpadShortcut saved = TouchpadShortcut.parse(prefs.getString(TouchpadShortcut.CUSTOM_PREF, null));
+            if (saved != null) {
+                custom.setSummary(saved.label());
+            }
+            custom.setEnabled(TouchpadShortcut.CUSTOM.equals(action.getValue()));
+            action.setOnPreferenceChangeListener((preference, value) -> {
+                custom.setEnabled(TouchpadShortcut.CUSTOM.equals(value));
+                return true;
+            });
+            custom.setOnPreferenceClickListener(preference -> {
+                TouchpadShortcut[] pending = new TouchpadShortcut[1];
+                new AlertDialog.Builder(getActivity())
+                        .setTitle(R.string.title_touchpad_pinch_shortcut)
+                        .setMessage(R.string.summary_touchpad_pinch_shortcut)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setOnKeyListener((dialog, keyCode, event) -> {
+                            if (event.getAction() == KeyEvent.ACTION_UP && pending[0] != null &&
+                                    pending[0].keyCode == keyCode && !event.isCanceled()) {
+                                prefs.edit().putString(TouchpadShortcut.CUSTOM_PREF, pending[0].encode()).apply();
+                                custom.setSummary(pending[0].label());
+                                dialog.dismiss();
+                                return true;
+                            }
+                            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                                TouchpadShortcut shortcut = TouchpadShortcut.fromEvent(event);
+                                if (shortcut != null) {
+                                    pending[0] = shortcut;
+                                    return true;
+                                }
+                            }
+                            return pending[0] != null && pending[0].keyCode == keyCode;
+                        })
+                        .show();
+                return true;
+            });
+        }
+
         @Override
         public void onStop() {
             if (inputDiagnostics != null) {
@@ -347,6 +389,7 @@ public class StreamSettings extends Activity {
 
             addPreferencesFromResource(R.xml.preferences);
             configureCommandKey();
+            configureTouchpadPinch();
             findPreference("input_diagnostics").setOnPreferenceClickListener(ignored -> {
                 inputDiagnostics = new InputDiagnosticsDialog(getActivity(),
                         getPreferenceManager().getSharedPreferences().getBoolean("root_raw_input", false));
