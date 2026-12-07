@@ -1,5 +1,7 @@
 package com.limelight.binding.input.evdev;
 
+import android.media.AudioManager;
+import android.os.Build;
 import android.view.KeyEvent;
 
 public class EvdevTranslator {
@@ -140,6 +142,17 @@ public class EvdevTranslator {
             case 225: return KeyEvent.KEYCODE_BRIGHTNESS_UP;
             case 248: return KeyEvent.KEYCODE_MUTE;
             default: return KeyEvent.KEYCODE_UNKNOWN;
+        }
+    }
+
+    static int localVolumeDirection(int key, boolean repeat, int sdkVersion) {
+        switch (key) {
+            case KeyEvent.KEYCODE_VOLUME_UP: return AudioManager.ADJUST_RAISE;
+            case KeyEvent.KEYCODE_VOLUME_DOWN: return AudioManager.ADJUST_LOWER;
+            case KeyEvent.KEYCODE_VOLUME_MUTE:
+                return !repeat && sdkVersion >= Build.VERSION_CODES.M ?
+                        AudioManager.ADJUST_TOGGLE_MUTE : AudioManager.ADJUST_SAME;
+            default: return AudioManager.ADJUST_SAME;
         }
     }
 

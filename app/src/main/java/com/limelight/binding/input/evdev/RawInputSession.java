@@ -2,9 +2,11 @@ package com.limelight.binding.input.evdev;
 
 import android.content.Context;
 import android.media.AudioManager;
+import android.os.Build;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 
+import com.limelight.LimeLog;
 import com.limelight.binding.input.TouchpadGestures;
 import com.limelight.nvstream.input.MouseButtonPacket;
 
@@ -134,11 +136,15 @@ public final class RawInputSession {
         int key = EvdevTranslator.translateLocalKeyCode(code);
         if (key == KeyEvent.KEYCODE_VOLUME_DOWN || key == KeyEvent.KEYCODE_VOLUME_UP ||
                 key == KeyEvent.KEYCODE_VOLUME_MUTE) {
-            if (audioManager != null && (!repeat || key != KeyEvent.KEYCODE_VOLUME_MUTE)) {
-                int direction = key == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE :
-                        key == KeyEvent.KEYCODE_VOLUME_DOWN ? AudioManager.ADJUST_LOWER : AudioManager.ADJUST_TOGGLE_MUTE;
-                audioManager.adjustSuggestedStreamVolume(direction, AudioManager.USE_DEFAULT_STREAM_TYPE,
-                        AudioManager.FLAG_SHOW_UI);
+            int direction = EvdevTranslator.localVolumeDirection(key, repeat, Build.VERSION.SDK_INT);
+            if (audioManager != null && direction != AudioManager.ADJUST_SAME) {
+                try {
+                    audioManager.adjustSuggestedStreamVolume(direction, AudioManager.USE_DEFAULT_STREAM_TYPE,
+                            AudioManager.FLAG_SHOW_UI);
+                }
+                catch (IllegalArgumentException | SecurityException e) {
+                    LimeLog.warning("Android rejected local volume adjustment: " + e);
+                }
             }
         }
         else if (!repeat && key != KeyEvent.KEYCODE_UNKNOWN) {
