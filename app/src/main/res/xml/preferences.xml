@@ -129,6 +129,10 @@
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_input_settings"
         android:key="category_input_settings">
+        <Preference
+            android:key="command_key"
+            android:title="@string/title_command_key"
+            android:summary="@string/summary_command_key" />
         <CheckBoxPreference
             android:key="checkbox_touchscreen_trackpad"
             android:title="@string/title_checkbox_touchscreen_trackpad"

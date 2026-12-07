@@ -9,6 +9,7 @@ import android.media.MediaCodecInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Handler;
 import android.os.Vibrator;
 import android.preference.CheckBoxPreference;
@@ -22,6 +23,7 @@ import android.util.DisplayMetrics;
 import android.util.Range;
 import android.view.Display;
 import android.view.DisplayCutout;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,6 +32,7 @@ import android.view.WindowInsets;
 import com.limelight.LimeLog;
 import com.limelight.PcView;
 import com.limelight.R;
+import com.limelight.binding.input.CommandKeyMapping;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.UiHelper;
@@ -270,11 +273,51 @@ public class StreamSettings extends Activity {
             return view;
         }
 
+        private void configureCommandKey() {
+            Preference preference = findPreference(CommandKeyMapping.PREFERENCE_KEY);
+            SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
+            if (prefs.contains(CommandKeyMapping.PREFERENCE_KEY)) {
+                preference.setSummary(R.string.summary_command_key_configured);
+            }
+
+            preference.setOnPreferenceClickListener(ignored -> {
+                final String[] pressedKey = new String[1];
+                new AlertDialog.Builder(getActivity())
+                        .setTitle(R.string.title_command_key)
+                        .setMessage(R.string.message_command_key)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setNeutralButton(R.string.reset_command_key, (dialog, which) -> {
+                            prefs.edit().remove(CommandKeyMapping.PREFERENCE_KEY).apply();
+                            preference.setSummary(R.string.summary_command_key);
+                        })
+                        .setOnKeyListener((dialog, keyCode, event) -> {
+                            String key = CommandKeyMapping.identify(event);
+                            if (key == null || (event.getAction() != KeyEvent.ACTION_DOWN &&
+                                                event.getAction() != KeyEvent.ACTION_UP)) {
+                                return false;
+                            }
+                            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                                pressedKey[0] = key;
+                            }
+                            else if (event.getAction() == KeyEvent.ACTION_UP && key.equals(pressedKey[0]) &&
+                                    !event.isCanceled()) {
+                                prefs.edit().putString(CommandKeyMapping.PREFERENCE_KEY, key).apply();
+                                preference.setSummary(R.string.summary_command_key_configured);
+                                dialog.dismiss();
+                            }
+                            return true;
+                        })
+                        .show();
+                return true;
+            });
+        }
+
         @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
 
             addPreferencesFromResource(R.xml.preferences);
+            configureCommandKey();
             PreferenceScreen screen = getPreferenceScreen();
 
             // hide on-screen controls category on non touch screen devices

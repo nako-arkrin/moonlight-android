@@ -47,7 +47,7 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
     public static final int VK_SEMICOLON = 59;
     public static final int VK_SLASH = 47;
     public static final int VK_SPACE = 32;
-    public static final int VK_PRINTSCREEN = 154;
+    public static final int VK_PRINTSCREEN = 0x2C;
     public static final int VK_TAB = 9;
     public static final int VK_LEFT = 37;
     public static final int VK_RIGHT = 39;
@@ -130,8 +130,6 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
      */
     @SuppressLint("InlinedApi")
     public short translate(int keycode, int deviceId) {
-        int translated;
-
         // If a device ID was provided, look up the keyboard mapping
         if (deviceId >= 0) {
             KeyboardMapping mapping = keyboardMappings.get(deviceId);
@@ -144,6 +142,13 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 }
             }
         }
+
+        return translateQwertyKeyCode(keycode);
+    }
+
+    @SuppressLint("InlinedApi")
+    static short translateQwertyKeyCode(int keycode) {
+        int translated;
         
         // This is a poor man's mapping between Android key codes
         // and Windows VK_* codes. For all defined VK_ codes, see:
@@ -207,6 +212,7 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 break;
                 
             case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 translated = 0x0d;
                 break;
 
@@ -300,6 +306,7 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 break;
                 
             case KeyEvent.KEYCODE_SYSRQ:
+            case KeyEvent.KEYCODE_SCREENSHOT:
                 // Android defines this as SysRq/PrntScrn
                 translated = VK_PRINTSCREEN;
                 break;
@@ -356,12 +363,40 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 translated = 0x6E;
                 break;
 
+            case KeyEvent.KEYCODE_NUMPAD_COMMA:
+                translated = 0x6C;
+                break;
+
             case KeyEvent.KEYCODE_PRINT:
                 translated = 0x2A;
                 break;
 
-            case KeyEvent.KEYCODE_SCREENSHOT:
-                translated = 0x2C;
+            case KeyEvent.KEYCODE_VOLUME_MUTE:
+                translated = 0xAD;
+                break;
+
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+                translated = 0xAE;
+                break;
+
+            case KeyEvent.KEYCODE_VOLUME_UP:
+                translated = 0xAF;
+                break;
+
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+                translated = 0xB0;
+                break;
+
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+                translated = 0xB1;
+                break;
+
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+                translated = 0xB2;
+                break;
+
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                translated = 0xB3;
                 break;
 
             default:
