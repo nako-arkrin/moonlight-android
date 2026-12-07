@@ -7,6 +7,7 @@ import com.limelight.binding.input.CommandKeyMapping;
 import com.limelight.binding.input.ControllerHandler;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.binding.input.MouseScrollAccumulator;
+import com.limelight.binding.input.TouchpadGestures;
 import com.limelight.binding.input.capture.InputCaptureManager;
 import com.limelight.binding.input.capture.InputCaptureProvider;
 import com.limelight.binding.input.touch.AbsoluteTouchContext;
@@ -100,6 +101,24 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private Integer syntheticPrimaryButtonDevice;
     private final MouseScrollAccumulator verticalScroll = new MouseScrollAccumulator();
     private final MouseScrollAccumulator horizontalScroll = new MouseScrollAccumulator();
+    private float pointerRemainderX, pointerRemainderY;
+    private int touchpadDeviceId = Integer.MIN_VALUE;
+    private final TouchpadGestures touchpadGestures = new TouchpadGestures(new TouchpadGestures.Listener() {
+        @Override
+        public void move(float x, float y) {
+            sendRelativePointer(x, y);
+        }
+
+        @Override
+        public void scroll(float x, float y) {
+            sendPointerScroll(x, y);
+        }
+
+        @Override
+        public void tap(boolean secondary) {
+            sendTouchpadTap(secondary);
+        }
+    });
 
     // Only 2 touches are supported
     private final TouchContext[] touchContextMap = new TouchContext[2];
@@ -1420,7 +1439,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             // are disabled. If they are enabled, handleMotionEvent() will take
             // care of this.
             if (!prefConfig.mouseNavButtons) {
-                conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT);
+                sendPointerButton(MouseButtonPacket.BUTTON_RIGHT, true);
             }
 
             // Always return true, otherwise the back press will be propagated
@@ -1507,7 +1526,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             // are disabled. If they are enabled, handleMotionEvent() will take
             // care of this.
             if (!prefConfig.mouseNavButtons) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
+                sendPointerButton(MouseButtonPacket.BUTTON_RIGHT, false);
             }
 
             // Always return true, otherwise the back press will be propagated
@@ -1868,18 +1887,110 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
     }
 
-    // Returns true if the event was consumed
-    // NB: View is only present if called from a view callback
     private void resetMouseGestures() {
         if (syntheticPrimaryButtonDevice != null && (lastButtonState & MotionEvent.BUTTON_PRIMARY) != 0) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+            sendPointerButton(MouseButtonPacket.BUTTON_LEFT, false);
             lastButtonState &= ~MotionEvent.BUTTON_PRIMARY;
         }
         syntheticPrimaryButtonDevice = null;
         verticalScroll.reset();
         horizontalScroll.reset();
+        pointerRemainderX = pointerRemainderY = 0;
+        touchpadGestures.reset();
     }
 
+    private void sendRelativePointer(float x, float y) {
+        float scaledX = pointerRemainderX + x * prefConfig.pointerSpeed;
+        float scaledY = pointerRemainderY + y * prefConfig.pointerSpeed;
+        short dx = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, (int) scaledX));
+        short dy = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, (int) scaledY));
+        pointerRemainderX = scaledX - (int) scaledX;
+        pointerRemainderY = scaledY - (int) scaledY;
+        if (dx == 0 && dy == 0) {
+            return;
+        }
+        if (prefConfig.absoluteMouseMode) {
+            conn.sendMouseMoveAsMousePosition(dx, dy, (short) streamView.getWidth(), (short) streamView.getHeight());
+        }
+        else {
+            conn.sendMouseMove(dx, dy);
+        }
+    }
+
+    private void sendPointerScroll(float horizontalClicks, float verticalClicks) {
+        float scale = prefConfig.scrollSpeed * (prefConfig.naturalScrolling ? -1 : 1);
+        short vertical = verticalScroll.add(verticalClicks * scale);
+        short horizontal = horizontalScroll.add(horizontalClicks * scale);
+        if (vertical != 0) {
+            conn.sendMouseHighResScroll(vertical);
+        }
+        if (horizontal != 0) {
+            conn.sendMouseHighResHScroll(horizontal);
+        }
+    }
+
+    private void sendPointerButton(byte button, boolean down) {
+        if (prefConfig.swapMouseButtons) {
+            if (button == MouseButtonPacket.BUTTON_LEFT) {
+                button = MouseButtonPacket.BUTTON_RIGHT;
+            }
+            else if (button == MouseButtonPacket.BUTTON_RIGHT) {
+                button = MouseButtonPacket.BUTTON_LEFT;
+            }
+        }
+        if (down) {
+            conn.sendMouseButtonDown(button);
+        }
+        else {
+            conn.sendMouseButtonUp(button);
+        }
+    }
+
+    private void sendTouchpadTap(boolean secondary) {
+        if (prefConfig.touchpadTap) {
+            byte button = secondary ? MouseButtonPacket.BUTTON_RIGHT : MouseButtonPacket.BUTTON_LEFT;
+            sendPointerButton(button, true);
+            sendPointerButton(button, false);
+        }
+    }
+
+    private boolean handleRawTouchpad(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (event.getSource() != InputDevice.SOURCE_TOUCHPAD || action == MotionEvent.ACTION_SCROLL ||
+                (event.getPointerCount() < 2 && event.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER)) {
+            return false;
+        }
+        if (touchpadDeviceId != event.getDeviceId() || action == MotionEvent.ACTION_CANCEL) {
+            touchpadDeviceId = event.getDeviceId();
+            touchpadGestures.reset();
+        }
+        if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_HOVER_MOVE) {
+            return action == MotionEvent.ACTION_CANCEL;
+        }
+        int skip = action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP ?
+                event.getActionIndex() : -1;
+        int count = 0;
+        float x = 0, y = 0;
+        for (int i = 0; i < event.getPointerCount(); i++) {
+            if (i != skip) {
+                count++;
+                x += event.getX(i);
+                y += event.getY(i);
+            }
+        }
+        if (count != 0) {
+            InputDevice device = event.getDevice();
+            InputDevice.MotionRange xr = device == null ? null : device.getMotionRange(MotionEvent.AXIS_X, event.getSource());
+            InputDevice.MotionRange yr = device == null ? null : device.getMotionRange(MotionEvent.AXIS_Y, event.getSource());
+            x = x / count * (xr != null && xr.getRange() > 0 ? 1000 / xr.getRange() : 1);
+            y = y / count * (yr != null && yr.getRange() > 0 ? 1000 / yr.getRange() : 1);
+        }
+        touchpadGestures.update(count, x, y, event.getEventTime(), event.getButtonState() != 0);
+        return true;
+    }
+
+    // Returns true if the event was consumed
+    // NB: View is only present if called from a view callback
     private boolean handleMotionEvent(View view, MotionEvent event) {
         // Pass through mouse/touch/joystick input if we're not grabbing
         if (!grabbedInput) {
@@ -1941,21 +2052,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // Always update the position before sending any button events. If we're
                 // dealing with a stylus without hover support, our position might be
                 // significantly different than before.
-                if (inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
-                    // Send the deltas straight from the motion event
-                    short deltaX = (short)inputCaptureProvider.getRelativeAxisX(event);
-                    short deltaY = (short)inputCaptureProvider.getRelativeAxisY(event);
-
-                    if (deltaX != 0 || deltaY != 0) {
-                        if (prefConfig.absoluteMouseMode) {
-                            // NB: view may be null, but we can unconditionally use streamView because we don't need to adjust
-                            // relative axis deltas for the position of the streamView within the parent's coordinate system.
-                            conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short)streamView.getWidth(), (short)streamView.getHeight());
-                        }
-                        else {
-                            conn.sendMouseMove(deltaX, deltaY);
-                        }
-                    }
+                if (handleRawTouchpad(event)) {
+                    // Motion was consumed by the contact recognizer; still process physical buttons below.
+                }
+                else if (inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
+                    sendRelativePointer(inputCaptureProvider.getRelativeAxisX(event), inputCaptureProvider.getRelativeAxisY(event));
                 }
                 else if ((eventSource & InputDevice.SOURCE_CLASS_POSITION) != 0) {
                     // If this input device is not associated with the view itself (like a trackpad),
@@ -1993,32 +2094,25 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 }
 
                 if (action == MotionEvent.ACTION_SCROLL) {
-                    short vertical = verticalScroll.add(event.getAxisValue(MotionEvent.AXIS_VSCROLL));
-                    short horizontal = horizontalScroll.add(event.getAxisValue(MotionEvent.AXIS_HSCROLL));
-                    if (vertical != 0) {
-                        conn.sendMouseHighResScroll(vertical);
-                    }
-                    if (horizontal != 0) {
-                        conn.sendMouseHighResHScroll(horizontal);
-                    }
+                    sendPointerScroll(event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL));
                 }
 
                 if ((changedButtons & MotionEvent.BUTTON_PRIMARY) != 0) {
                     if ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0) {
-                        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
+                        sendPointerButton(MouseButtonPacket.BUTTON_LEFT, true);
                     }
                     else {
-                        conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+                        sendPointerButton(MouseButtonPacket.BUTTON_LEFT, false);
                     }
                 }
 
                 // Mouse secondary or stylus primary is right click (stylus down is left click)
                 if ((changedButtons & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
                     if ((buttonState & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
-                        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT);
+                        sendPointerButton(MouseButtonPacket.BUTTON_RIGHT, true);
                     }
                     else {
-                        conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
+                        sendPointerButton(MouseButtonPacket.BUTTON_RIGHT, false);
                     }
                 }
 

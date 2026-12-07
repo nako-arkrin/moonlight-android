@@ -129,6 +129,44 @@
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_input_settings"
         android:key="category_input_settings">
+        <com.limelight.preferences.SeekBarPreference
+            android:key="pointer_speed"
+            android:title="@string/title_pointer_speed"
+            android:defaultValue="100"
+            android:max="300"
+            android:text="%"
+            seekbar:min="25"
+            seekbar:step="5"
+            seekbar:keyStep="5" />
+        <com.limelight.preferences.SeekBarPreference
+            android:key="scroll_speed"
+            android:title="@string/title_scroll_speed"
+            android:defaultValue="100"
+            android:max="300"
+            android:text="%"
+            seekbar:min="25"
+            seekbar:step="5"
+            seekbar:keyStep="5" />
+        <CheckBoxPreference
+            android:key="natural_scrolling"
+            android:title="@string/title_natural_scrolling"
+            android:defaultValue="false" />
+        <CheckBoxPreference
+            android:key="touchpad_tap"
+            android:title="@string/title_touchpad_tap"
+            android:defaultValue="true" />
+        <CheckBoxPreference
+            android:key="swap_mouse_buttons"
+            android:title="@string/title_swap_mouse_buttons"
+            android:defaultValue="false" />
+        <CheckBoxPreference
+            android:key="root_raw_input"
+            android:title="@string/title_root_raw_input"
+            android:summary="@string/summary_root_raw_input"
+            android:defaultValue="false" />
+        <Preference
+            android:key="input_diagnostics"
+            android:title="@string/title_input_diagnostics" />
         <Preference
             android:key="command_key"
             android:title="@string/title_command_key"

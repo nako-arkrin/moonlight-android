@@ -248,6 +248,14 @@
     <string name="summary_seekbar_deadzone">注意：有些游戏可以执行一个比Moonlight摇杆配置的更大的盲区。</string>
     <string name="title_checkbox_absolute_mouse_mode">适合远程桌面的鼠标模式</string>
     <string name="title_command_key">Command 键</string>
+    <string name="title_pointer_speed">指针速度</string>
+    <string name="title_scroll_speed">滚动速度</string>
+    <string name="title_natural_scrolling">自然滚动</string>
+    <string name="title_touchpad_tap">触摸板轻触点击</string>
+    <string name="title_swap_mouse_buttons">交换鼠标左右键</string>
+    <string name="title_root_raw_input">Root 原始输入</string>
+    <string name="title_input_diagnostics">输入诊断</string>
+    <string name="summary_root_raw_input">需要 Root 权限。仅在串流窗口获得焦点时独占键盘、鼠标和触摸板。</string>
     <string name="summary_command_key">使用默认的 Meta（Windows 或 Command）键，或指定其他按键。</string>
     <string name="summary_command_key_configured">已指定自定义按键。选择此项可更改或重置。</string>
     <string name="summary_command_key_named">已指定：%1$s。选择此项可更改或重置。</string>
