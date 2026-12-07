@@ -3,6 +3,7 @@ package com.limelight.binding.input.evdev;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.InputDevice;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -40,7 +41,10 @@ public final class RawInputReader {
                     while (!closed && (line = reader.readLine()) != null) {
                         if (descriptors != null) {
                             if (line.equals("END_INPUT_DUMP")) {
-                                batch.addAll(descriptors.readout());
+                                batch.addAll(descriptors.readout(id -> {
+                                    InputDevice device = InputDevice.getDevice(id);
+                                    return device == null ? null : device.getDescriptor();
+                                }));
                                 descriptors = null;
                             }
                             else {
