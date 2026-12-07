@@ -1,6 +1,7 @@
 package com.limelight.binding.input.evdev;
 
 import android.content.Context;
+import android.media.AudioManager;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 
@@ -19,6 +20,7 @@ public final class RawInputSession {
 
     private final Listener listener;
     private final String learnedCommand;
+    private final AudioManager audioManager;
     private final Map<Integer, Device> devices = new HashMap<>();
     private final Map<Integer, String> descriptors = new HashMap<>();
     private final Map<Short, Integer> heldKeys = new HashMap<>();
@@ -28,6 +30,7 @@ public final class RawInputSession {
     public RawInputSession(Context context, String learnedCommand, Listener listener, Runnable finished) {
         this.listener = listener;
         this.learnedCommand = learnedCommand;
+        audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         reader = new RawInputReader(context, false, this::read, finished);
     }
 
@@ -127,6 +130,22 @@ public final class RawInputSession {
         }
     }
 
+    private void sendLocalKey(int code, boolean repeat) {
+        int key = EvdevTranslator.translateLocalKeyCode(code);
+        if (key == KeyEvent.KEYCODE_VOLUME_DOWN || key == KeyEvent.KEYCODE_VOLUME_UP ||
+                key == KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (audioManager != null && (!repeat || key != KeyEvent.KEYCODE_VOLUME_MUTE)) {
+                int direction = key == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE :
+                        key == KeyEvent.KEYCODE_VOLUME_DOWN ? AudioManager.ADJUST_LOWER : AudioManager.ADJUST_TOGGLE_MUTE;
+                audioManager.adjustSuggestedStreamVolume(direction, AudioManager.USE_DEFAULT_STREAM_TYPE,
+                        AudioManager.FLAG_SHOW_UI);
+            }
+        }
+        else if (!repeat && key != KeyEvent.KEYCODE_UNKNOWN) {
+            reader.sendLocalKey(key);
+        }
+    }
+
     private final class Device {
         private final String name, descriptor;
         private final boolean keyboard, touchpad, multitouch, hasSlots;
@@ -201,17 +220,25 @@ public final class RawInputSession {
                                 if (changeCount(heldButtons, button, value == 1)) listener.button(button, value == 1);
                             }
                         }
-                        else if (keyboard || learnedCommand != null) {
+                        else {
                             if (value == 1) {
                                 short key = resolveKey(name, descriptor, code, scan, keyboard);
-                                if (key != 0 && keys.putIfAbsent(code, key) == null &&
-                                        changeCount(heldKeys, key, true)) listener.key(key, true);
+                                if (key != 0) {
+                                    if (keys.putIfAbsent(code, key) == null &&
+                                            changeCount(heldKeys, key, true)) listener.key(key, true);
+                                }
+                                else {
+                                    sendLocalKey(code, false);
+                                }
                             }
                             else {
                                 Short key = keys.remove(code);
                                 if (key != null && changeCount(heldKeys, key, false)) listener.key(key, false);
                             }
                         }
+                    }
+                    else if (value == 2 && !keys.containsKey(code)) {
+                        sendLocalKey(code, true);
                     }
                     scan = 0;
                     break;

@@ -128,6 +128,21 @@ public class EvdevTranslator {
         0, //KeyEvent.VK_SCALE, /* AL Compiz Scale (Expose) */
     };
 
+    static int translateLocalKeyCode(int evdevKeyCode) {
+        switch (evdevKeyCode) {
+            case 113: return KeyEvent.KEYCODE_VOLUME_MUTE;
+            case 114: return KeyEvent.KEYCODE_VOLUME_DOWN;
+            case 115: return KeyEvent.KEYCODE_VOLUME_UP;
+            case 116: return KeyEvent.KEYCODE_POWER;
+            case 142: return KeyEvent.KEYCODE_SLEEP;
+            case 143: return KeyEvent.KEYCODE_WAKEUP;
+            case 224: return KeyEvent.KEYCODE_BRIGHTNESS_DOWN;
+            case 225: return KeyEvent.KEYCODE_BRIGHTNESS_UP;
+            case 248: return KeyEvent.KEYCODE_MUTE;
+            default: return KeyEvent.KEYCODE_UNKNOWN;
+        }
+    }
+
     public static short translateEvdevKeyCode(short evdevKeyCode) {
         if (evdevKeyCode >= 0 && evdevKeyCode < EVDEV_KEY_CODES.length) {
             return EVDEV_KEY_CODES[evdevKeyCode];

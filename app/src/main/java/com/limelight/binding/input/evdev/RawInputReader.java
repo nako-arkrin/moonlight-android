@@ -11,10 +11,13 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 public final class RawInputReader {
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService localKeys = Executors.newSingleThreadExecutor();
     private volatile boolean closed;
     private volatile Process process;
 
@@ -84,7 +87,28 @@ public final class RawInputReader {
 
     public void close() {
         closed = true;
+        localKeys.shutdownNow();
         closeProcess();
+    }
+
+    void sendLocalKey(int keyCode) {
+        localKeys.execute(() -> {
+            Process injection = null;
+            try {
+                injection = new ProcessBuilder("su", "-c", "input keyevent " + keyCode).start();
+                injection.waitFor();
+            }
+            catch (IOException ignored) {
+            }
+            catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            finally {
+                if (injection != null) {
+                    injection.destroy();
+                }
+            }
+        });
     }
 
     private void closeProcess() {
