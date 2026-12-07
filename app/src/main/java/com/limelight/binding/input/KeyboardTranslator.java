@@ -8,6 +8,8 @@ import android.util.SparseArray;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 
+import com.limelight.nvstream.input.KeyboardPacket;
+
 import java.util.Arrays;
 
 /**
@@ -393,6 +395,10 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
         }
         
         return (short) ((KEY_PREFIX << 8) | translated);
+    }
+
+    public static byte getKeyLocationModifiers(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ? KeyboardPacket.MODIFIER_EXTENDED : 0;
     }
 
     @Override

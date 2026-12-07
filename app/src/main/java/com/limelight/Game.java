@@ -1324,7 +1324,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             // The host protocol has a single US =/+ virtual key, so Android's semantic plus key needs Shift.
             modifier |= KeyboardPacket.MODIFIER_SHIFT;
         }
-        return modifier;
+        return (byte) (modifier | KeyboardTranslator.getKeyLocationModifiers(keyCode));
     }
 
     private byte getModifierState() {
@@ -1334,10 +1334,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private static final class PressedKey {
         final short translated;
         final byte flags;
+        final byte locationModifiers;
 
-        PressedKey(short translated, byte flags) {
+        PressedKey(short translated, byte flags, byte locationModifiers) {
             this.translated = translated;
             this.flags = flags;
+            this.locationModifiers = locationModifiers;
         }
     }
 
@@ -1347,7 +1349,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         waitingForAllModifiersUp = false;
         specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
         for (PressedKey key : pressedKeyboardKeys.values()) {
-            conn.sendKeyboardInput(key.translated, KeyboardPacket.KEY_UP, (byte) 0, key.flags);
+            conn.sendKeyboardInput(key.translated, KeyboardPacket.KEY_UP, key.locationModifiers, key.flags);
         }
         pressedKeyboardKeys.clear();
     }
@@ -1370,7 +1372,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             int keyId = event.getScanCode() != 0 ? event.getScanCode() : -1 - event.getKeyCode();
             long identity = ((long) event.getDeviceId() << 32) | (keyId & 0xFFFFFFFFL);
             if (action == KeyboardPacket.KEY_DOWN) {
-                pressedKeyboardKeys.put(identity, new PressedKey(translated, flags));
+                pressedKeyboardKeys.put(identity, new PressedKey(translated, flags,
+                        KeyboardTranslator.getKeyLocationModifiers(keyCode)));
             }
             else {
                 PressedKey pressedKey = pressedKeyboardKeys.remove(identity);

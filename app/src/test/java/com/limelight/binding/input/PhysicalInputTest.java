@@ -56,6 +56,14 @@ public class PhysicalInputTest {
     }
 
     @Test
+    public void keypadEnterUsesExtendedReturn() {
+        assertEquals(KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_ENTER),
+                KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_NUMPAD_ENTER));
+        assertEquals(0x10, KeyboardTranslator.getKeyLocationModifiers(KeyEvent.KEYCODE_NUMPAD_ENTER));
+        assertEquals(0, KeyboardTranslator.getKeyLocationModifiers(KeyEvent.KEYCODE_ENTER));
+    }
+
+    @Test
     public void volumeKeysAreLeftToAndroid() {
         assertEquals(0, KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_VOLUME_MUTE));
         assertEquals(0, KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_VOLUME_DOWN));
