@@ -10,6 +10,7 @@ import com.limelight.LimeLog;
 import com.limelight.binding.input.TouchpadGestures;
 import com.limelight.nvstream.input.MouseButtonPacket;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,7 @@ public final class RawInputSession {
 
     private final Listener listener;
     private final String learnedCommand;
+    private final boolean tapEnabled;
     private final AudioManager audioManager;
     private final Map<Integer, Device> devices = new HashMap<>();
     private final Map<Integer, String> descriptors = new HashMap<>();
@@ -29,9 +31,11 @@ public final class RawInputSession {
     private final Map<Byte, Integer> heldButtons = new HashMap<>();
     private final RawInputReader reader;
 
-    public RawInputSession(Context context, String learnedCommand, Listener listener, Runnable finished) {
+    public RawInputSession(Context context, String learnedCommand, boolean tapEnabled, Listener listener,
+                           Runnable finished) {
         this.listener = listener;
         this.learnedCommand = learnedCommand;
+        this.tapEnabled = tapEnabled;
         audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         reader = new RawInputReader(context, false, this::read, finished);
     }
@@ -156,13 +160,41 @@ public final class RawInputSession {
         private final String name, descriptor;
         private final boolean keyboard, touchpad, multitouch, hasSlots;
         private final float scaleX, scaleY;
-        private final TouchpadGestures gestures = new TouchpadGestures(listener);
+        private final TouchpadGestures gestures = new TouchpadGestures(new TouchpadGestures.Listener() {
+            @Override
+            public void move(float x, float y) {
+                listener.move(x, y);
+            }
+
+            @Override
+            public void scroll(float x, float y) {
+                listener.scroll(x, y);
+            }
+
+            @Override
+            public void tap(boolean secondary) {
+                listener.tap(secondary);
+            }
+
+            @Override
+            public void primaryButton(boolean down) {
+                byte button = MouseButtonPacket.BUTTON_LEFT;
+                if (changeCount(heldButtons, button, down)) listener.button(button, down);
+            }
+
+            @Override
+            public void pinch() {
+                listener.pinch();
+            }
+        });
         private final Map<Integer, Short> keys = new HashMap<>();
         private final Map<Integer, Byte> buttons = new HashMap<>();
         private final boolean[] active = new boolean[32];
+        private final int[] trackingIds = new int[32];
         private final int[] x = new int[32], y = new int[32];
         private int slot, scan, dx, dy, wheel, hwheel, hiWheel, hiHwheel;
         private boolean hasHiWheel, hasHiHwheel, finger, doubleTap, dropped;
+        private boolean primary;
         private int absoluteX, absoluteY;
 
         Device(String[] v, String descriptor) {
@@ -172,11 +204,14 @@ public final class RawInputSession {
             touchpad = v[4].equals("1");
             multitouch = v[5].equals("1");
             hasSlots = v[6].equals("1");
+            Arrays.fill(trackingIds, -1);
             scaleX = 1000f / Math.max(1, Integer.parseInt(v[10]));
             scaleY = 1000f / Math.max(1, Integer.parseInt(v[11]));
         }
 
         void releaseButtonsAndKeys() {
+            gestures.reset();
+            primary = false;
             for (short key : keys.values()) {
                 if (changeCount(heldKeys, key, false)) listener.key(key, false);
             }
@@ -205,9 +240,9 @@ public final class RawInputSession {
                     else if (code == 3) {
                         dropped = true;
                         releaseButtonsAndKeys();
-                        java.util.Arrays.fill(active, false);
+                        Arrays.fill(active, false);
+                        Arrays.fill(trackingIds, -1);
                         finger = doubleTap = false;
-                        gestures.reset();
                         dx = dy = wheel = hwheel = hiWheel = hiHwheel = scan = slot = 0;
                         hasHiWheel = hasHiHwheel = false;
                     }
@@ -221,7 +256,10 @@ public final class RawInputSession {
                     }
                     else if (value == 0 || value == 1) {
                         byte button = mouseButton(code);
-                        if (button != 0) {
+                        if (touchpad && button == MouseButtonPacket.BUTTON_LEFT) {
+                            primary = value == 1;
+                        }
+                        else if (button != 0) {
                             if (value == 1 ? buttons.putIfAbsent(code, button) == null : buttons.remove(code) != null) {
                                 if (changeCount(heldButtons, button, value == 1)) listener.button(button, value == 1);
                             }
@@ -263,7 +301,10 @@ public final class RawInputSession {
                     else if (code == 0) absoluteX = value;
                     else if (code == 1) absoluteY = value;
                     else if (slot >= 0 && slot < active.length) {
-                        if (code == 57) active[slot] = value >= 0;
+                        if (code == 57) {
+                            active[slot] = value >= 0;
+                            trackingIds[slot] = value;
+                        }
                         else if (code == 53) { x[slot] = value; if (!hasSlots) active[slot] = true; }
                         else if (code == 54) { y[slot] = value; if (!hasSlots) active[slot] = true; }
                     }
@@ -275,33 +316,36 @@ public final class RawInputSession {
         }
 
         private void frame(long time) {
-            if (dx != 0 || dy != 0) listener.move(dx, dy);
-            if (wheel != 0 || hwheel != 0 || hiWheel != 0 || hiHwheel != 0) {
-                listener.scroll(hasHiHwheel ? hiHwheel / 120f : hwheel, hasHiWheel ? hiWheel / 120f : wheel);
-            }
-            if (touchpad && dx == 0 && dy == 0 && wheel == 0 && hwheel == 0 && hiWheel == 0 && hiHwheel == 0) {
-                int count = 0;
-                float cx = 0, cy = 0;
+            int count = 0;
+            boolean suppressScroll = gestures.suppressesScroll();
+            boolean relative = dx != 0 || dy != 0 || wheel != 0 || hwheel != 0 || hiWheel != 0 || hiHwheel != 0;
+            if (touchpad) {
                 if (multitouch) {
                     for (int i = 0; i < active.length; i++) {
                         if (active[i]) {
                             count++;
-                            cx += x[i];
-                            cy += y[i];
+                            int id = hasSlots ? i : trackingIds[i] >= 0 ? trackingIds[i] : -1 - i;
+                            gestures.addContact(id, x[i] * scaleX, y[i] * scaleY);
                         }
                     }
+                    gestures.finishFrame(time, primary, !buttons.isEmpty(), tapEnabled);
                 }
-                else if (finger || doubleTap) {
-                    count = doubleTap ? 2 : 1;
-                    cx = absoluteX * (float) count;
-                    cy = absoluteY * (float) count;
+                else {
+                    int reportedCount = relative ? 0 : doubleTap ? 2 : finger ? 1 : 0;
+                    gestures.updateWithoutIndividualContacts(reportedCount, absoluteX * scaleX,
+                            absoluteY * scaleY, time, primary, !buttons.isEmpty(), tapEnabled && !relative);
                 }
-                gestures.update(count, count == 0 ? 0 : cx * scaleX / count,
-                        count == 0 ? 0 : cy * scaleY / count, time, !buttons.isEmpty());
+            }
+            if (count == 0) {
+                if (dx != 0 || dy != 0) listener.move(dx, dy);
+                if (!suppressScroll && (wheel != 0 || hwheel != 0 || hiWheel != 0 || hiHwheel != 0)) {
+                    listener.scroll(hasHiHwheel ? hiHwheel / 120f : hwheel, hasHiWheel ? hiWheel / 120f : wheel);
+                }
             }
             if (!hasSlots) {
                 slot = 0;
-                java.util.Arrays.fill(active, false);
+                Arrays.fill(active, false);
+                Arrays.fill(trackingIds, -1);
             }
             dx = dy = wheel = hwheel = hiWheel = hiHwheel = scan = 0;
             hasHiWheel = hasHiHwheel = false;

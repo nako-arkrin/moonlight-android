@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="touchpad_pinch_actions">
+        <item>@string/touchpad_pinch_launchpad</item>
+        <item>@string/touchpad_pinch_none</item>
+        <item>@string/title_touchpad_pinch_shortcut</item>
+    </string-array>
+    <string-array name="touchpad_pinch_values" translatable="false">
+        <item>launchpad</item>
+        <item>none</item>
+        <item>custom</item>
+    </string-array>
+
     <string-array name="resolution_names">
         <item>@string/resolution_360p</item>
         <item>@string/resolution_480p</item>

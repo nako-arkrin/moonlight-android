@@ -33,6 +33,7 @@ import com.limelight.LimeLog;
 import com.limelight.PcView;
 import com.limelight.R;
 import com.limelight.binding.input.CommandKeyMapping;
+import com.limelight.binding.input.TouchpadShortcut;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.UiHelper;
@@ -332,6 +333,30 @@ public class StreamSettings extends Activity {
             });
         }
 
+        private void configureTouchpadPinch() {
+            ListPreference action = (ListPreference) findPreference(TouchpadShortcut.ACTION_PREF);
+            Preference custom = findPreference(TouchpadShortcut.CUSTOM_PREF);
+            SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
+            TouchpadShortcut saved = TouchpadShortcut.parse(prefs.getString(TouchpadShortcut.CUSTOM_PREF, null));
+            if (saved != null) {
+                custom.setSummary(saved.label());
+            }
+            custom.setEnabled(TouchpadShortcut.CUSTOM.equals(action.getValue()));
+            action.setOnPreferenceChangeListener((preference, value) -> {
+                custom.setEnabled(TouchpadShortcut.CUSTOM.equals(value));
+                return true;
+            });
+            custom.setOnPreferenceClickListener(preference -> {
+                TouchpadShortcutDialog.show(getActivity(),
+                        TouchpadShortcut.parse(prefs.getString(TouchpadShortcut.CUSTOM_PREF, null)),
+                        prefs.getString(CommandKeyMapping.PREFERENCE_KEY, null), shortcut -> {
+                            prefs.edit().putString(TouchpadShortcut.CUSTOM_PREF, shortcut.encode()).apply();
+                            custom.setSummary(shortcut.label());
+                        });
+                return true;
+            });
+        }
+
         @Override
         public void onStop() {
             if (inputDiagnostics != null) {
@@ -347,6 +372,7 @@ public class StreamSettings extends Activity {
 
             addPreferencesFromResource(R.xml.preferences);
             configureCommandKey();
+            configureTouchpadPinch();
             findPreference("input_diagnostics").setOnPreferenceClickListener(ignored -> {
                 inputDiagnostics = new InputDiagnosticsDialog(getActivity(),
                         getPreferenceManager().getSharedPreferences().getBoolean("root_raw_input", false));

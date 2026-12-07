@@ -8,6 +8,7 @@ import android.preference.PreferenceManager;
 import android.view.Display;
 
 import com.limelight.binding.input.CommandKeyMapping;
+import com.limelight.binding.input.TouchpadShortcut;
 import com.limelight.nvstream.jni.MoonBridge;
 
 public class PreferenceConfiguration {
@@ -147,6 +148,7 @@ public class PreferenceConfiguration {
     public float scrollSpeed;
     public boolean naturalScrolling;
     public boolean touchpadTap;
+    public TouchpadShortcut touchpadPinchShortcut;
     public boolean swapMouseButtons;
     public boolean rootRawInput;
     public boolean unlockFps;
@@ -600,6 +602,13 @@ public class PreferenceConfiguration {
         config.scrollSpeed = prefs.getInt("scroll_speed", 100) / 100f;
         config.naturalScrolling = prefs.getBoolean("natural_scrolling", false);
         config.touchpadTap = prefs.getBoolean("touchpad_tap", true);
+        String pinchAction = prefs.getString(TouchpadShortcut.ACTION_PREF, TouchpadShortcut.LAUNCHPAD);
+        if (TouchpadShortcut.LAUNCHPAD.equals(pinchAction)) {
+            config.touchpadPinchShortcut = TouchpadShortcut.LAUNCHPAD_SHORTCUT;
+        }
+        else if (TouchpadShortcut.CUSTOM.equals(pinchAction)) {
+            config.touchpadPinchShortcut = TouchpadShortcut.parse(prefs.getString(TouchpadShortcut.CUSTOM_PREF, null));
+        }
         config.swapMouseButtons = prefs.getBoolean("swap_mouse_buttons", false);
         config.rootRawInput = prefs.getBoolean("root_raw_input", false);
         config.unlockFps = prefs.getBoolean(UNLOCK_FPS_STRING, DEFAULT_UNLOCK_FPS);

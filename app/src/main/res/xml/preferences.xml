@@ -155,6 +155,17 @@
             android:key="touchpad_tap"
             android:title="@string/title_touchpad_tap"
             android:defaultValue="true" />
+        <ListPreference
+            android:key="touchpad_pinch_action"
+            android:title="@string/title_touchpad_pinch_action"
+            android:summary="@string/summary_touchpad_pinch_action"
+            android:entries="@array/touchpad_pinch_actions"
+            android:entryValues="@array/touchpad_pinch_values"
+            android:defaultValue="launchpad" />
+        <Preference
+            android:key="touchpad_pinch_shortcut"
+            android:title="@string/title_touchpad_pinch_shortcut"
+            android:summary="@string/summary_touchpad_pinch_shortcut" />
         <CheckBoxPreference
             android:key="swap_mouse_buttons"
             android:title="@string/title_swap_mouse_buttons"

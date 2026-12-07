@@ -252,6 +252,13 @@
     <string name="title_scroll_speed">滚动速度</string>
     <string name="title_natural_scrolling">自然滚动</string>
     <string name="title_touchpad_tap">触摸板轻触点击</string>
+    <string name="title_touchpad_pinch_action">三指捏合动作</string>
+    <string name="summary_touchpad_pinch_action">当前：%s。如需打开启动台，请在 macOS 的键盘快捷键中将“显示启动台”设为 Control+Shift+F4。</string>
+    <string name="touchpad_pinch_launchpad">启动台（Launchpad）</string>
+    <string name="touchpad_pinch_none">无</string>
+    <string name="title_touchpad_pinch_shortcut">自定义快捷键</string>
+    <string name="summary_touchpad_pinch_shortcut">可在外接键盘上按下快捷键，也可在下方勾选修饰键并选择按键。若快捷键被 Android 拦截，请手动选择。</string>
+    <string name="touchpad_shortcut_choose_key">选择按键</string>
     <string name="title_swap_mouse_buttons">交换鼠标左右键</string>
     <string name="title_root_raw_input">Root 原始输入</string>
     <string name="title_input_diagnostics">输入诊断</string>
