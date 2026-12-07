@@ -315,7 +315,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         performanceOverlayView = findViewById(R.id.performanceOverlay);
 
-        inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this, this);
+        inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this, this, prefConfig.rootRawInput);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             streamView.setOnCapturedPointerListener(new View.OnCapturedPointerListener() {
@@ -1238,7 +1238,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private void startRawInput() {
         if (rawInputSession != null || inputPaused || !connected || !grabbedInput ||
-                !hasWindowFocus() || !prefConfig.rootRawInput || BuildConfig.ROOT_BUILD) {
+                !hasWindowFocus() || !prefConfig.rootRawInput) {
             return;
         }
         rawInputSession = new RawInputSession(this, prefConfig.commandKey, new RawInputSession.Listener() {
