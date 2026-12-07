@@ -14,6 +14,7 @@ import com.limelight.binding.input.touch.AbsoluteTouchContext;
 import com.limelight.binding.input.touch.RelativeTouchContext;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
+import com.limelight.binding.input.evdev.RawInputSession;
 import com.limelight.binding.input.touch.TouchContext;
 import com.limelight.binding.input.virtual_controller.VirtualController;
 import com.limelight.binding.video.CrashListener;
@@ -157,6 +158,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private float desiredRefreshRate;
 
     private InputCaptureProvider inputCaptureProvider;
+    private RawInputSession rawInputSession;
+    private boolean inputPaused = true;
+    private boolean rawInputFailed;
     private final Map<Long, PressedKey> pressedKeyboardKeys = new HashMap<>();
     private int heldCommandKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private int modifierFlags = 0;
@@ -771,8 +775,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         super.onWindowFocusChanged(hasFocus);
 
         if (!hasFocus) {
+            stopRawInput();
             releaseKeyboardInput();
             resetMouseGestures();
+        }
+        else {
+            startRawInput();
         }
 
         // With Android native pointer capture, capture is lost when focus is lost,
@@ -1063,6 +1071,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     protected void onDestroy() {
+        stopRawInput();
         super.onDestroy();
 
         if (controllerHandler != null) {
@@ -1090,7 +1099,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        inputPaused = false;
+        startRawInput();
+    }
+
+    @Override
     protected void onPause() {
+        inputPaused = true;
+        stopRawInput();
         if (isFinishing()) {
             // Stop any further input device notifications before we lose focus (and pointer capture)
             if (controllerHandler != null) {
@@ -1188,6 +1206,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
         }
         else {
+            stopRawInput();
             inputCaptureProvider.disableCapture();
             releaseKeyboardInput();
             resetMouseGestures();
@@ -1197,6 +1216,55 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         setMetaKeyCaptureState(grab);
 
         grabbedInput = grab;
+        if (grab) {
+            startRawInput();
+        }
+    }
+
+    private void startRawInput() {
+        if (rawInputSession != null || rawInputFailed || inputPaused || !connected || !grabbedInput ||
+                !hasWindowFocus() || !prefConfig.rootRawInput || BuildConfig.ROOT_BUILD) {
+            return;
+        }
+        rawInputSession = new RawInputSession(this, prefConfig.commandKey, new RawInputSession.Listener() {
+            @Override
+            public void key(short keyCode, boolean down) {
+                keyboardEvent(down, keyCode);
+            }
+
+            @Override
+            public void button(byte button, boolean down) {
+                sendPointerButton(button, down);
+            }
+
+            @Override
+            public void move(float x, float y) {
+                sendRelativePointer(x, y);
+            }
+
+            @Override
+            public void scroll(float x, float y) {
+                sendPointerScroll(x, y);
+            }
+
+            @Override
+            public void tap(boolean secondary) {
+                sendTouchpadTap(secondary);
+            }
+        }, () -> {
+            rawInputFailed = true;
+            stopRawInput();
+            Toast.makeText(this, R.string.root_raw_input_fallback, Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void stopRawInput() {
+        if (rawInputSession != null) {
+            waitingForAllModifiersUp = false;
+            specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+            rawInputSession.close();
+            rawInputSession = null;
+        }
     }
 
     private final Runnable toggleGrab = new Runnable() {
@@ -2422,6 +2490,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void stopConnection() {
+        stopRawInput();
         if (connecting || connected) {
             connecting = connected = false;
             updatePipAutoEnter();

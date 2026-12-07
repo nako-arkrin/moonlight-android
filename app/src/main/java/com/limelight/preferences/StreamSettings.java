@@ -125,6 +125,7 @@ public class StreamSettings extends Activity {
     }
 
     public static class SettingsFragment extends PreferenceFragment {
+        private InputDiagnosticsDialog inputDiagnostics;
         private static final String COMMAND_KEY_CODE_PREF = "command_key_code";
         private static final String COMMAND_SCAN_CODE_PREF = "command_scan_code";
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
@@ -332,11 +333,26 @@ public class StreamSettings extends Activity {
         }
 
         @Override
+        public void onStop() {
+            if (inputDiagnostics != null) {
+                inputDiagnostics.dismiss();
+                inputDiagnostics = null;
+            }
+            super.onStop();
+        }
+
+        @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
 
             addPreferencesFromResource(R.xml.preferences);
             configureCommandKey();
+            findPreference("input_diagnostics").setOnPreferenceClickListener(ignored -> {
+                inputDiagnostics = new InputDiagnosticsDialog(getActivity(),
+                        getPreferenceManager().getSharedPreferences().getBoolean("root_raw_input", false));
+                inputDiagnostics.show();
+                return true;
+            });
             PreferenceScreen screen = getPreferenceScreen();
 
             // hide on-screen controls category on non touch screen devices

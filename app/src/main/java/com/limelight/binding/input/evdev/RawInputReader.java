@@ -1,0 +1,80 @@
+package com.limelight.binding.input.evdev;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+public final class RawInputReader {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private volatile boolean closed;
+    private volatile Process process;
+
+    public RawInputReader(Context context, boolean diagnostic, Consumer<List<String>> callback, Runnable finished) {
+        String path = new File(context.getApplicationInfo().nativeLibraryDir, "libraw_input_reader.so").getAbsolutePath();
+        String command = "exec '" + path.replace("'", "'\\''") + "'" + (diagnostic ? " --diagnostic" : "");
+        new Thread(() -> {
+            try {
+                process = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
+                if (closed) {
+                    closeProcess();
+                    return;
+                }
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(),
+                        StandardCharsets.UTF_8))) {
+                    List<String> batch = new ArrayList<>();
+                    String line;
+                    while (!closed && (line = reader.readLine()) != null) {
+                        if (line.equals("READY") || line.startsWith("D ") || line.startsWith("E ")) {
+                            batch.add(line);
+                        }
+                        if (!batch.isEmpty() && (batch.size() >= 64 || !reader.ready())) {
+                            List<String> lines = batch;
+                            main.post(() -> {
+                                if (!closed) {
+                                    callback.accept(lines);
+                                }
+                            });
+                            batch = new ArrayList<>();
+                        }
+                    }
+                }
+            }
+            catch (IOException ignored) {
+            }
+            finally {
+                closeProcess();
+                main.post(() -> {
+                    if (!closed) {
+                        finished.run();
+                    }
+                });
+            }
+        }, "Raw input reader").start();
+    }
+
+    public void close() {
+        closed = true;
+        closeProcess();
+    }
+
+    private void closeProcess() {
+        Process child = process;
+        if (child != null) {
+            try {
+                child.getOutputStream().close();
+            }
+            catch (IOException ignored) {
+            }
+            child.destroy();
+        }
+    }
+}

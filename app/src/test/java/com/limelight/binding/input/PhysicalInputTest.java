@@ -2,6 +2,8 @@ package com.limelight.binding.input;
 
 import android.view.KeyEvent;
 
+import com.limelight.binding.input.evdev.EvdevTranslator;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -9,6 +11,14 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 
 public class PhysicalInputTest {
+    @Test
+    public void evdevKeyboardCodesTranslateToHostVirtualKeys() {
+        assertEquals((short) 0x8041, KeyboardTranslator.translateQwertyKeyCode(EvdevTranslator.translateEvdevKeyCode((short) 30)));
+        assertEquals((short) 0x805B, KeyboardTranslator.translateQwertyKeyCode(EvdevTranslator.translateEvdevKeyCode((short) 125)));
+        assertEquals((short) 0x805C, KeyboardTranslator.translateQwertyKeyCode(EvdevTranslator.translateEvdevKeyCode((short) 126)));
+        assertEquals((short) 0x8024, KeyboardTranslator.translateQwertyKeyCode(EvdevTranslator.translateEvdevKeyCode((short) 102)));
+        assertEquals(0, EvdevTranslator.translateEvdevKeyCode((short) -1));
+    }
     @Test
     public void commandKeyUsesDeviceAndScanCodeWhenAvailable() {
         String learned = CommandKeyMapping.identify("tnt", 150, KeyEvent.KEYCODE_UNKNOWN);

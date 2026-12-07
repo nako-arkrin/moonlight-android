@@ -255,7 +255,9 @@
     <string name="title_swap_mouse_buttons">交换鼠标左右键</string>
     <string name="title_root_raw_input">Root 原始输入</string>
     <string name="title_input_diagnostics">输入诊断</string>
+    <string name="input_diagnostics_help">打开此窗口后，移动指针、滚动或按测试键。事件仅在此屏幕显示。启用 Root 原始输入后，可在串流前在此查看原始设备并授予 Root 权限。</string>
     <string name="summary_root_raw_input">需要 Root 权限。仅在串流窗口获得焦点时独占键盘、鼠标和触摸板。</string>
+    <string name="root_raw_input_fallback">无法使用 Root 输入，已切换到普通 Android 输入。</string>
     <string name="summary_command_key">使用默认的 Meta（Windows 或 Command）键，或指定其他按键。</string>
     <string name="summary_command_key_configured">已指定自定义按键。选择此项可更改或重置。</string>
     <string name="summary_command_key_named">已指定：%1$s。选择此项可更改或重置。</string>

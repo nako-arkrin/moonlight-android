@@ -207,7 +207,9 @@
     <string name="title_swap_mouse_buttons">Swap left and right mouse buttons</string>
     <string name="title_root_raw_input">Root raw input</string>
     <string name="title_input_diagnostics">Input diagnostics</string>
+    <string name="input_diagnostics_help">Move, scroll, or press a test key with this dialog open. Events stay on this screen. Enable Root raw input to list raw devices and request root access here before starting a stream.</string>
     <string name="summary_root_raw_input">Requires root. Exclusively captures keyboards, mice and touchpads only while the stream has focus.</string>
+    <string name="root_raw_input_fallback">Root input unavailable. Using normal Android input.</string>
     <string name="summary_command_key">Use the default Meta (Windows or Command) keys, or assign another key.</string>
     <string name="summary_command_key_configured">Custom key assigned. Select to change or reset it.</string>
     <string name="summary_command_key_named">Assigned: %1$s. Select to change or reset it.</string>
