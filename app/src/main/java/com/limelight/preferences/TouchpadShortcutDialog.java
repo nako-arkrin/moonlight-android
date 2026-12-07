@@ -140,16 +140,23 @@ final class TouchpadShortcutDialog {
             return keyCode == capturedKey;
         }
         TouchpadShortcut shortcut = TouchpadShortcut.fromKeyState(keyCode, event.getMetaState(), heldCommandKey);
-        if (shortcut == null || (shortcut.modifiers == 0 && isNavigationKey(keyCode)) || !select(shortcut)) {
+        if (shortcut == null || isNavigationKey(keyCode, shortcut.modifiers) || !select(shortcut)) {
             return false;
         }
         capturedKey = keyCode;
         return true;
     }
 
-    private static boolean isNavigationKey(int keyCode) {
-        return (keyCode >= KeyEvent.KEYCODE_DPAD_UP && keyCode <= KeyEvent.KEYCODE_DPAD_CENTER) ||
-                keyCode == KeyEvent.KEYCODE_TAB || keyCode == KeyEvent.KEYCODE_ENTER ||
-                keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || keyCode == KeyEvent.KEYCODE_ESCAPE;
+    static boolean isNavigationKey(int keyCode, int modifiers) {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_TAB) {
+            return (modifiers & ~KeyboardPacket.MODIFIER_SHIFT) == 0;
+        }
+        return modifiers == 0 &&
+                ((keyCode >= KeyEvent.KEYCODE_DPAD_UP && keyCode <= KeyEvent.KEYCODE_DPAD_CENTER) ||
+                        keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||
+                        keyCode == KeyEvent.KEYCODE_ESCAPE);
     }
 }
