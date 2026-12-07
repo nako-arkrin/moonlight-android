@@ -2116,7 +2116,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // Do not do this for raw touchpad coordinates (where DOWN is a finger contact).
                 if (eventSource == InputDevice.SOURCE_MOUSE ||
                         eventSource == InputDevice.SOURCE_MOUSE_RELATIVE || eventSource == 12290) {
-                    if (action == MotionEvent.ACTION_DOWN && buttonState == 0) {
+                    if (prefConfig.touchpadTap && action == MotionEvent.ACTION_DOWN && buttonState == 0) {
                         syntheticPrimaryButtonDevice = event.getDeviceId();
                     }
                     if (syntheticPrimaryButtonDevice != null &&
