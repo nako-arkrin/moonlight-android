@@ -27,4 +27,28 @@ public final class CommandKeyMapping {
         }
         return null;
     }
+
+    public static int filterMetaState(int metaState, int commandKeyCode) {
+        switch (commandKeyCode) {
+            case KeyEvent.KEYCODE_ALT_LEFT:
+                return withoutModifier(metaState, KeyEvent.META_ALT_LEFT_ON, KeyEvent.META_ALT_RIGHT_ON, KeyEvent.META_ALT_ON);
+            case KeyEvent.KEYCODE_ALT_RIGHT:
+                return withoutModifier(metaState, KeyEvent.META_ALT_RIGHT_ON, KeyEvent.META_ALT_LEFT_ON, KeyEvent.META_ALT_ON);
+            case KeyEvent.KEYCODE_CTRL_LEFT:
+                return withoutModifier(metaState, KeyEvent.META_CTRL_LEFT_ON, KeyEvent.META_CTRL_RIGHT_ON, KeyEvent.META_CTRL_ON);
+            case KeyEvent.KEYCODE_CTRL_RIGHT:
+                return withoutModifier(metaState, KeyEvent.META_CTRL_RIGHT_ON, KeyEvent.META_CTRL_LEFT_ON, KeyEvent.META_CTRL_ON);
+            case KeyEvent.KEYCODE_SHIFT_LEFT:
+                return withoutModifier(metaState, KeyEvent.META_SHIFT_LEFT_ON, KeyEvent.META_SHIFT_RIGHT_ON, KeyEvent.META_SHIFT_ON);
+            case KeyEvent.KEYCODE_SHIFT_RIGHT:
+                return withoutModifier(metaState, KeyEvent.META_SHIFT_RIGHT_ON, KeyEvent.META_SHIFT_LEFT_ON, KeyEvent.META_SHIFT_ON);
+            default:
+                return metaState;
+        }
+    }
+
+    private static int withoutModifier(int metaState, int learnedSide, int otherSide, int aggregate) {
+        metaState &= ~learnedSide;
+        return (metaState & otherSide) != 0 ? metaState | aggregate : metaState & ~aggregate;
+    }
 }

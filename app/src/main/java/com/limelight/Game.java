@@ -139,6 +139,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private InputCaptureProvider inputCaptureProvider;
     private final Map<Long, PressedKey> pressedKeyboardKeys = new HashMap<>();
+    private int heldCommandKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private int modifierFlags = 0;
     private boolean grabbedInput = true;
     private boolean cursorVisible = false;
@@ -1295,20 +1296,20 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     // some IMEs will not generate real key events for pressing Shift. Instead
     // they will simply send key events with isShiftPressed() returning true,
     // and we will need to send the modifier flag ourselves.
-    private byte getModifierState(KeyEvent event, int keyCode) {
+    private byte getModifierState(int metaState, int keyCode) {
         // Start with the global modifier state to ensure we cover the case
         // detailed in https://github.com/moonlight-stream/moonlight-android/issues/840
         byte modifier = getModifierState();
-        if (event.isShiftPressed()) {
+        if ((metaState & KeyEvent.META_SHIFT_ON) != 0) {
             modifier |= KeyboardPacket.MODIFIER_SHIFT;
         }
-        if (event.isCtrlPressed()) {
+        if ((metaState & KeyEvent.META_CTRL_ON) != 0) {
             modifier |= KeyboardPacket.MODIFIER_CTRL;
         }
-        if (event.isAltPressed()) {
+        if ((metaState & KeyEvent.META_ALT_ON) != 0) {
             modifier |= KeyboardPacket.MODIFIER_ALT;
         }
-        if (event.isMetaPressed()) {
+        if ((metaState & KeyEvent.META_META_ON) != 0) {
             modifier |= KeyboardPacket.MODIFIER_META;
         }
         return applyKeySpecificModifiers(keyCode, modifier);
@@ -1342,6 +1343,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private void releaseKeyboardInput() {
         modifierFlags = 0;
+        heldCommandKeyCode = KeyEvent.KEYCODE_UNKNOWN;
         waitingForAllModifiersUp = false;
         specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
         for (PressedKey key : pressedKeyboardKeys.values()) {
@@ -1355,7 +1357,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 prefConfig.commandKey.equals(CommandKeyMapping.identify(event));
     }
 
-    private void sendKeyboardInput(KeyEvent event, int keyCode, short translated, byte action) {
+    private int getFilteredMetaState(KeyEvent event, boolean commandKey) {
+        return CommandKeyMapping.filterMetaState(event.getMetaState(),
+                commandKey ? event.getKeyCode() : heldCommandKeyCode);
+    }
+
+    private void sendKeyboardInput(KeyEvent event, int keyCode, short translated, byte action, int metaState) {
         byte flags = keyCode != event.getKeyCode() ||
                 keyboardTranslator.hasNormalizedMapping(keyCode, event.getDeviceId()) ?
                 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED;
@@ -1374,7 +1381,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 flags = pressedKey.flags;
             }
         }
-        conn.sendKeyboardInput(translated, action, getModifierState(event, keyCode), flags);
+        conn.sendKeyboardInput(translated, action, getModifierState(metaState, keyCode), flags);
     }
 
     @Override
@@ -1440,6 +1447,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 return false;
             }
 
+            if (commandKey) {
+                heldCommandKeyCode = event.getKeyCode();
+            }
+            int metaState = getFilteredMetaState(event, commandKey);
+
             // We'll send it as a raw key event if we have a key mapping, otherwise we'll send it
             // as UTF-8 text (if it's a printable character).
             short translated = keyboardTranslator.translate(keyCode, commandKey ? -1 : event.getDeviceId());
@@ -1449,7 +1461,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 //
                 // NB: We need to be sure this happens before the getRepeatCount() check because
                 // UTF-8 events don't auto-repeat on the host side.
-                int unicodeChar = event.getUnicodeChar();
+                int unicodeChar = event.getUnicodeChar(metaState);
                 if ((unicodeChar & KeyCharacterMap.COMBINING_ACCENT) == 0 && (unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK) != 0) {
                     conn.sendUtf8Text(new String(Character.toChars(unicodeChar)));
                     return true;
@@ -1463,7 +1475,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 return true;
             }
 
-            sendKeyboardInput(event, keyCode, translated, KeyboardPacket.KEY_DOWN);
+            sendKeyboardInput(event, keyCode, translated, KeyboardPacket.KEY_DOWN, metaState);
         }
 
         return true;
@@ -1502,6 +1514,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         boolean commandKey = isCommandKey(event);
         int keyCode = commandKey ? KeyEvent.KEYCODE_META_LEFT : event.getKeyCode();
+        if (commandKey) {
+            heldCommandKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+        }
         boolean handled = false;
         if (!commandKey && ControllerHandler.isGameControllerDevice(event.getDevice())) {
             // Always try the controller handler first, unless it's an alphanumeric keyboard device.
@@ -1520,15 +1535,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 return false;
             }
 
+            int metaState = getFilteredMetaState(event, commandKey);
             short translated = keyboardTranslator.translate(keyCode, commandKey ? -1 : event.getDeviceId());
             if (translated == 0) {
                 // If we sent this event as UTF-8 on key down, also report that it was handled
                 // when we get the key up event for it.
-                int unicodeChar = event.getUnicodeChar();
+                int unicodeChar = event.getUnicodeChar(metaState);
                 return (unicodeChar & KeyCharacterMap.COMBINING_ACCENT) == 0 && (unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK) != 0;
             }
 
-            sendKeyboardInput(event, keyCode, translated, KeyboardPacket.KEY_UP);
+            sendKeyboardInput(event, keyCode, translated, KeyboardPacket.KEY_UP, metaState);
         }
 
         return true;

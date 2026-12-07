@@ -24,6 +24,21 @@ public class PhysicalInputTest {
     }
 
     @Test
+    public void commandRemapRemovesOnlyTheLearnedModifier() {
+        assertEquals(KeyEvent.META_SHIFT_ON,
+                CommandKeyMapping.filterMetaState(KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON |
+                        KeyEvent.META_SHIFT_ON, KeyEvent.KEYCODE_ALT_LEFT));
+        assertEquals(KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON,
+                CommandKeyMapping.filterMetaState(KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON |
+                        KeyEvent.META_CTRL_RIGHT_ON, KeyEvent.KEYCODE_CTRL_RIGHT));
+        assertEquals(KeyEvent.META_CAPS_LOCK_ON,
+                CommandKeyMapping.filterMetaState(KeyEvent.META_SHIFT_ON | KeyEvent.META_CAPS_LOCK_ON,
+                        KeyEvent.KEYCODE_SHIFT_LEFT));
+        assertEquals(KeyEvent.META_ALT_ON,
+                CommandKeyMapping.filterMetaState(KeyEvent.META_ALT_ON, KeyEvent.KEYCODE_MENU));
+    }
+
+    @Test
     public void keyboardUsesSeparateHostKeyCodesForLettersAndCaseModifiers() {
         assertEquals((short) 0x8041, KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_A));
         assertEquals((short) 0x8014, KeyboardTranslator.translateQwertyKeyCode(KeyEvent.KEYCODE_CAPS_LOCK));
