@@ -1,4 +1,5 @@
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
 #include <linux/input.h>
@@ -92,24 +93,32 @@ int main(int argc, char **argv) {
 
     puts("READY");
     fflush(stdout);
-    while (poll(fds, count, -1) > 0 && fds[0].revents == 0) {
-        for (int i = 1; i < count; i++) {
+    while (count > 1 && poll(fds, count, -1) > 0 && fds[0].revents == 0) {
+        for (int i = 1; i < count;) {
             if (fds[i].revents == 0) {
+                i++;
                 continue;
             }
-            if (fds[i].revents != POLLIN) {
-                return 1;
-            }
             struct input_event events[32];
-            ssize_t len = read(fds[i].fd, events, sizeof(events));
+            ssize_t len = fds[i].revents == POLLIN ? read(fds[i].fd, events, sizeof(events)) : 0;
+            if (len < 0 && (errno == EAGAIN || errno == EINTR)) {
+                i++;
+                continue;
+            }
             if (len <= 0) {
-                return 1;
+                printf("R %d\n", ids[i]);
+                close(fds[i].fd);
+                count--;
+                fds[i] = fds[count];
+                ids[i] = ids[count];
+                continue;
             }
             for (size_t j = 0; j < (size_t) len / sizeof(events[0]); j++) {
                 struct input_event event = events[j];
                 int64_t ms = (int64_t) event.input_event_sec * 1000 + event.input_event_usec / 1000;
                 printf("E %d %" PRId64 " %u %u %d\n", ids[i], ms, event.type, event.code, event.value);
             }
+            i++;
         }
         if (fflush(stdout) != 0) {
             return 1;

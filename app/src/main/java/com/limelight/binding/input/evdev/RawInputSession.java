@@ -46,6 +46,12 @@ public final class RawInputSession {
                 if (v[0].equals("D") && v.length == 13) {
                     devices.put(Integer.parseInt(v[1]), new Device(v));
                 }
+                else if (v[0].equals("R") && v.length == 2) {
+                    Device device = devices.remove(Integer.parseInt(v[1]));
+                    if (device != null) {
+                        device.releaseButtonsAndKeys();
+                    }
+                }
                 else if (v[0].equals("E") && v.length == 6) {
                     Device device = devices.get(Integer.parseInt(v[1]));
                     if (device != null) {
@@ -127,6 +133,17 @@ public final class RawInputSession {
             scaleY = 1000f / Math.max(1, Integer.parseInt(v[11]));
         }
 
+        void releaseButtonsAndKeys() {
+            for (short key : keys.values()) {
+                if (changeCount(heldKeys, key, false)) listener.key(key, false);
+            }
+            for (byte button : buttons.values()) {
+                if (changeCount(heldButtons, button, false)) listener.button(button, false);
+            }
+            keys.clear();
+            buttons.clear();
+        }
+
         void event(long time, int type, int code, int value) {
             if (dropped && type != 0) {
                 return;
@@ -144,14 +161,7 @@ public final class RawInputSession {
                     }
                     else if (code == 3) {
                         dropped = true;
-                        for (short key : keys.values()) {
-                            if (changeCount(heldKeys, key, false)) listener.key(key, false);
-                        }
-                        for (byte button : buttons.values()) {
-                            if (changeCount(heldButtons, button, false)) listener.button(button, false);
-                        }
-                        keys.clear();
-                        buttons.clear();
+                        releaseButtonsAndKeys();
                         java.util.Arrays.fill(active, false);
                         finger = doubleTap = false;
                         gestures.reset();

@@ -160,7 +160,18 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private InputCaptureProvider inputCaptureProvider;
     private RawInputSession rawInputSession;
     private boolean inputPaused = true;
-    private boolean rawInputFailed;
+    private final InputManager.InputDeviceListener rawInputDeviceListener = new InputManager.InputDeviceListener() {
+        @Override
+        public void onInputDeviceAdded(int deviceId) {
+            startRawInput();
+        }
+
+        @Override
+        public void onInputDeviceRemoved(int deviceId) {}
+
+        @Override
+        public void onInputDeviceChanged(int deviceId) {}
+    };
     private final Map<Long, PressedKey> pressedKeyboardKeys = new HashMap<>();
     private int heldCommandKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private int modifierFlags = 0;
@@ -523,6 +534,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
+        if (prefConfig.rootRawInput) {
+            inputManager.registerInputDeviceListener(rawInputDeviceListener, null);
+        }
 
         // Initialize touch contexts
         for (int i = 0; i < touchContextMap.length; i++) {
@@ -1080,6 +1094,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (keyboardTranslator != null) {
             InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
             inputManager.unregisterInputDeviceListener(keyboardTranslator);
+            inputManager.unregisterInputDeviceListener(rawInputDeviceListener);
         }
 
         if (lowLatencyWifiLock != null) {
@@ -1222,7 +1237,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void startRawInput() {
-        if (rawInputSession != null || rawInputFailed || inputPaused || !connected || !grabbedInput ||
+        if (rawInputSession != null || inputPaused || !connected || !grabbedInput ||
                 !hasWindowFocus() || !prefConfig.rootRawInput || BuildConfig.ROOT_BUILD) {
             return;
         }
@@ -1252,7 +1267,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 sendTouchpadTap(secondary);
             }
         }, () -> {
-            rawInputFailed = true;
             stopRawInput();
             Toast.makeText(this, R.string.root_raw_input_fallback, Toast.LENGTH_SHORT).show();
         });

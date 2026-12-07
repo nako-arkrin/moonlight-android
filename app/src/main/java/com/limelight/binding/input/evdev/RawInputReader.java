@@ -33,7 +33,8 @@ public final class RawInputReader {
                     List<String> batch = new ArrayList<>();
                     String line;
                     while (!closed && (line = reader.readLine()) != null) {
-                        if (line.equals("READY") || line.startsWith("D ") || line.startsWith("E ")) {
+                        if (line.equals("READY") || line.startsWith("D ") || line.startsWith("E ") ||
+                                line.startsWith("R ")) {
                             batch.add(line);
                         }
                         if (!batch.isEmpty() && (batch.size() >= 64 || !reader.ready())) {
