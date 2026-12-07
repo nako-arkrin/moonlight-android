@@ -10,6 +10,7 @@ import com.limelight.LimeLog;
 import com.limelight.binding.input.TouchpadGestures;
 import com.limelight.nvstream.input.MouseButtonPacket;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -189,6 +190,7 @@ public final class RawInputSession {
         private final Map<Integer, Short> keys = new HashMap<>();
         private final Map<Integer, Byte> buttons = new HashMap<>();
         private final boolean[] active = new boolean[32];
+        private final int[] trackingIds = new int[32];
         private final int[] x = new int[32], y = new int[32];
         private int slot, scan, dx, dy, wheel, hwheel, hiWheel, hiHwheel;
         private boolean hasHiWheel, hasHiHwheel, finger, doubleTap, dropped;
@@ -202,6 +204,7 @@ public final class RawInputSession {
             touchpad = v[4].equals("1");
             multitouch = v[5].equals("1");
             hasSlots = v[6].equals("1");
+            Arrays.fill(trackingIds, -1);
             scaleX = 1000f / Math.max(1, Integer.parseInt(v[10]));
             scaleY = 1000f / Math.max(1, Integer.parseInt(v[11]));
         }
@@ -237,7 +240,8 @@ public final class RawInputSession {
                     else if (code == 3) {
                         dropped = true;
                         releaseButtonsAndKeys();
-                        java.util.Arrays.fill(active, false);
+                        Arrays.fill(active, false);
+                        Arrays.fill(trackingIds, -1);
                         finger = doubleTap = false;
                         dx = dy = wheel = hwheel = hiWheel = hiHwheel = scan = slot = 0;
                         hasHiWheel = hasHiHwheel = false;
@@ -297,7 +301,10 @@ public final class RawInputSession {
                     else if (code == 0) absoluteX = value;
                     else if (code == 1) absoluteY = value;
                     else if (slot >= 0 && slot < active.length) {
-                        if (code == 57) active[slot] = value >= 0;
+                        if (code == 57) {
+                            active[slot] = value >= 0;
+                            trackingIds[slot] = value;
+                        }
                         else if (code == 53) { x[slot] = value; if (!hasSlots) active[slot] = true; }
                         else if (code == 54) { y[slot] = value; if (!hasSlots) active[slot] = true; }
                     }
@@ -317,7 +324,8 @@ public final class RawInputSession {
                     for (int i = 0; i < active.length; i++) {
                         if (active[i]) {
                             count++;
-                            gestures.addContact(i, x[i] * scaleX, y[i] * scaleY);
+                            int id = hasSlots ? i : trackingIds[i] >= 0 ? trackingIds[i] : -1 - i;
+                            gestures.addContact(id, x[i] * scaleX, y[i] * scaleY);
                         }
                     }
                     gestures.finishFrame(time, primary, !buttons.isEmpty(), tapEnabled);
@@ -336,7 +344,8 @@ public final class RawInputSession {
             }
             if (!hasSlots) {
                 slot = 0;
-                java.util.Arrays.fill(active, false);
+                Arrays.fill(active, false);
+                Arrays.fill(trackingIds, -1);
             }
             dx = dy = wheel = hwheel = hiWheel = hiHwheel = scan = 0;
             hasHiWheel = hasHiHwheel = false;

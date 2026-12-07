@@ -33,6 +33,7 @@ public final class TouchpadGestures {
     }
 
     // Coordinates are in thousandths of the usable pad width and height.
+    // Negative IDs are frame-local ordinals, not persistent contact IDs.
     public void addContact(int id, float x, float y) {
         if (contacts < MAX_CONTACTS) {
             ids[contacts] = id;
@@ -90,6 +91,16 @@ public final class TouchpadGestures {
             }
         }
         if (drag) {
+            if (softDrag && hasPositions && count > 0 &&
+                    (!hasContact(anchorId) || (anchorId < 0 && count < fingers))) {
+                setPrimary(false);
+                drag = false;
+                fingers = mostFingers = count;
+                anchorId = ids[0];
+                lastX = x;
+                lastY = y;
+                return;
+            }
             if (count == 0 && primary) {
                 suppressPrimary = true;
             }
@@ -171,6 +182,15 @@ public final class TouchpadGestures {
             sentPrimary = down;
             listener.primaryButton(down);
         }
+    }
+
+    private boolean hasContact(int id) {
+        for (int i = 0; i < contacts; i++) {
+            if (ids[i] == id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean samePinchContacts(int count) {

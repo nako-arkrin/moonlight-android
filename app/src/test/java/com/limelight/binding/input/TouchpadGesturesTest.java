@@ -91,6 +91,47 @@ public class TouchpadGesturesTest implements TouchpadGestures.Listener {
     }
 
     @Test
+    public void liftingTheTapHoldFingerReleasesAndRebasesTheRemainingPointer() {
+        frame(0, false, true, 1, 100, 100);
+        frame(230, false, true, 1, 100, 100, 2, 300, 150);
+        frame(250, false, true, 1, 100, 100, 2, 350, 150);
+        frame(260, false, true, 2, 360, 150);
+        assertEquals(1, presses);
+        assertEquals(1, releases);
+        assertEquals(50, movedX, 0);
+        assertFalse(gestures.suppressesScroll());
+
+        frame(270, false, true, 2, 367, 155);
+        frame(280, false, true);
+        assertEquals(57, movedX, 0);
+        assertEquals(5, movedY, 0);
+        assertEquals(1, releases);
+        assertEquals(0, taps + rightTaps);
+    }
+
+    @Test
+    public void liftingOnlyTheMovingFingerKeepsTheTapHoldUntilTheAnchorLifts() {
+        frame(0, false, true, 1, 100, 100);
+        frame(230, false, true, 1, 100, 100, 2, 300, 150);
+        frame(240, false, true, 1, 100, 100);
+        assertEquals(1, presses);
+        assertEquals(0, releases);
+        frame(250, false, true);
+        assertEquals(1, releases);
+    }
+
+    @Test
+    public void untrackedContactsReleaseOnFirstLiftRatherThanReusingTheAnchorOrdinal() {
+        frame(0, false, true, -1, 100, 100);
+        frame(230, false, true, -1, 100, 100, -2, 300, 150);
+        frame(240, false, true, -1, 320, 150);
+        assertEquals(1, releases);
+        assertEquals(0, moves);
+        frame(250, false, true, -1, 325, 150);
+        assertEquals(5, movedX, 0);
+    }
+
+    @Test
     public void pinchIgnoresTranslationAndFiresOnceUntilAllContactsLift() {
         frame(0, false, true, 1, 100, 100, 2, 300, 100, 3, 200, 300);
         frame(10, false, true, 1, 200, 200, 2, 400, 200, 3, 300, 400);
