@@ -20,6 +20,7 @@ public final class RawInputSession {
     private final Listener listener;
     private final String learnedCommand;
     private final Map<Integer, Device> devices = new HashMap<>();
+    private final Map<Integer, String> descriptors = new HashMap<>();
     private final Map<Short, Integer> heldKeys = new HashMap<>();
     private final Map<Byte, Integer> heldButtons = new HashMap<>();
     private final RawInputReader reader;
@@ -43,8 +44,12 @@ public final class RawInputSession {
         for (String line : lines) {
             String[] v = line.split(" ", 13);
             try {
-                if (v[0].equals("D") && v.length == 13) {
-                    devices.put(Integer.parseInt(v[1]), new Device(v));
+                if (v[0].equals("I") && v.length == 3) {
+                    descriptors.put(Integer.parseInt(v[1]), v[2]);
+                }
+                else if (v[0].equals("D") && v.length == 13) {
+                    int id = Integer.parseInt(v[1]);
+                    devices.put(id, new Device(v, descriptors.remove(id)));
                 }
                 else if (v[0].equals("R") && v.length == 2) {
                     Device device = devices.remove(Integer.parseInt(v[1]));
@@ -65,22 +70,34 @@ public final class RawInputSession {
         }
     }
 
-    private short resolveKey(String name, int code, int scan, boolean keyboard) {
+    private short resolveKey(String name, String descriptor, int code, int scan, boolean keyboard) {
         short key = EvdevTranslator.translateEvdevKeyCode((short) code);
         if (learnedCommand != null) {
-            for (int deviceId : InputDevice.getDeviceIds()) {
-                InputDevice d = InputDevice.getDevice(deviceId);
-                if (d != null && !d.isVirtual() && d.getName().equals(name)) {
-                    String prefix = d.getDescriptor();
-                    if (learnedCommand.equals(prefix + ":scan:" + code) ||
-                            (scan != 0 && learnedCommand.equals(prefix + ":scan:" + scan)) ||
-                            (key != 0 && learnedCommand.equals(prefix + ":key:" + key))) {
-                        return KeyEvent.KEYCODE_META_LEFT;
-                    }
-                }
+            String prefix = descriptor == null ? uniqueDescriptorForName(name) : descriptor;
+            if (prefix != null && (learnedCommand.equals(prefix + ":scan:" + code) ||
+                    (scan != 0 && learnedCommand.equals(prefix + ":scan:" + scan)) ||
+                    (key != 0 && learnedCommand.equals(prefix + ":key:" + key)))) {
+                return KeyEvent.KEYCODE_META_LEFT;
             }
         }
         return keyboard ? key : 0;
+    }
+
+    private String uniqueDescriptorForName(String name) {
+        if (devices.values().stream().filter(device -> device.name.equals(name)).count() != 1) {
+            return null;
+        }
+        String descriptor = null;
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device != null && !device.isVirtual() && device.getName().equals(name)) {
+                if (descriptor != null) {
+                    return null;
+                }
+                descriptor = device.getDescriptor();
+            }
+        }
+        return descriptor;
     }
 
     private static <T> boolean changeCount(Map<T, Integer> map, T item, boolean down) {
@@ -111,7 +128,7 @@ public final class RawInputSession {
     }
 
     private final class Device {
-        private final String name;
+        private final String name, descriptor;
         private final boolean keyboard, touchpad, multitouch, hasSlots;
         private final float scaleX, scaleY;
         private final TouchpadGestures gestures = new TouchpadGestures(listener);
@@ -123,8 +140,9 @@ public final class RawInputSession {
         private boolean hasHiWheel, hasHiHwheel, finger, doubleTap, dropped;
         private int absoluteX, absoluteY;
 
-        Device(String[] v) {
+        Device(String[] v, String descriptor) {
             name = v[12];
+            this.descriptor = descriptor;
             keyboard = v[2].equals("1");
             touchpad = v[4].equals("1");
             multitouch = v[5].equals("1");
@@ -185,7 +203,7 @@ public final class RawInputSession {
                         }
                         else if (keyboard || learnedCommand != null) {
                             if (value == 1) {
-                                short key = resolveKey(name, code, scan, keyboard);
+                                short key = resolveKey(name, descriptor, code, scan, keyboard);
                                 if (key != 0 && keys.putIfAbsent(code, key) == null &&
                                         changeCount(heldKeys, key, true)) listener.key(key, true);
                             }

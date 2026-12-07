@@ -20,7 +20,8 @@ public final class RawInputReader {
 
     public RawInputReader(Context context, boolean diagnostic, Consumer<List<String>> callback, Runnable finished) {
         String path = new File(context.getApplicationInfo().nativeLibraryDir, "libraw_input_reader.so").getAbsolutePath();
-        String command = "exec '" + path.replace("'", "'\\''") + "'" + (diagnostic ? " --diagnostic" : "");
+        String command = (diagnostic ? "" : "dumpsys -t 2 input; echo END_INPUT_DUMP; ") +
+                "exec '" + path.replace("'", "'\\''") + "'" + (diagnostic ? " --diagnostic" : "");
         new Thread(() -> {
             try {
                 process = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
@@ -31,8 +32,19 @@ public final class RawInputReader {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(),
                         StandardCharsets.UTF_8))) {
                     List<String> batch = new ArrayList<>();
+                    InputDeviceDescriptors descriptors = diagnostic ? null : new InputDeviceDescriptors();
                     String line;
                     while (!closed && (line = reader.readLine()) != null) {
+                        if (descriptors != null) {
+                            if (line.equals("END_INPUT_DUMP")) {
+                                batch.addAll(descriptors.readout());
+                                descriptors = null;
+                            }
+                            else {
+                                descriptors.read(line);
+                            }
+                            continue;
+                        }
                         if (line.equals("READY") || line.startsWith("D ") || line.startsWith("E ") ||
                                 line.startsWith("R ")) {
                             batch.add(line);
@@ -46,6 +58,14 @@ public final class RawInputReader {
                             });
                             batch = new ArrayList<>();
                         }
+                    }
+                    if (!batch.isEmpty()) {
+                        List<String> lines = batch;
+                        main.post(() -> {
+                            if (!closed) {
+                                callback.accept(lines);
+                            }
+                        });
                     }
                 }
             }
