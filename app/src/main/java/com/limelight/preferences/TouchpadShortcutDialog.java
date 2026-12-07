@@ -125,8 +125,7 @@ final class TouchpadShortcutDialog {
             return true;
         }
         InputDevice device = event.getDevice();
-        if (device == null || device.isVirtual() || !event.isFromSource(InputDevice.SOURCE_KEYBOARD) ||
-                device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
+        if (device == null || !isCaptureSource(event.getSource(), device.isVirtual())) {
             return false;
         }
         if (event.getAction() == KeyEvent.ACTION_UP && keyCode == capturedKey) {
@@ -145,6 +144,10 @@ final class TouchpadShortcutDialog {
         }
         capturedKey = keyCode;
         return true;
+    }
+
+    static boolean isCaptureSource(int source, boolean virtual) {
+        return !virtual && (source & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD;
     }
 
     static boolean isNavigationKey(int keyCode, int modifiers) {
