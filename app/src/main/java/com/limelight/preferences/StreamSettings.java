@@ -347,29 +347,12 @@ public class StreamSettings extends Activity {
                 return true;
             });
             custom.setOnPreferenceClickListener(preference -> {
-                TouchpadShortcut[] pending = new TouchpadShortcut[1];
-                new AlertDialog.Builder(getActivity())
-                        .setTitle(R.string.title_touchpad_pinch_shortcut)
-                        .setMessage(R.string.summary_touchpad_pinch_shortcut)
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setOnKeyListener((dialog, keyCode, event) -> {
-                            if (event.getAction() == KeyEvent.ACTION_UP && pending[0] != null &&
-                                    pending[0].keyCode == keyCode && !event.isCanceled()) {
-                                prefs.edit().putString(TouchpadShortcut.CUSTOM_PREF, pending[0].encode()).apply();
-                                custom.setSummary(pending[0].label());
-                                dialog.dismiss();
-                                return true;
-                            }
-                            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                                TouchpadShortcut shortcut = TouchpadShortcut.fromEvent(event);
-                                if (shortcut != null) {
-                                    pending[0] = shortcut;
-                                    return true;
-                                }
-                            }
-                            return pending[0] != null && pending[0].keyCode == keyCode;
-                        })
-                        .show();
+                TouchpadShortcutDialog.show(getActivity(),
+                        TouchpadShortcut.parse(prefs.getString(TouchpadShortcut.CUSTOM_PREF, null)),
+                        prefs.getString(CommandKeyMapping.PREFERENCE_KEY, null), shortcut -> {
+                            prefs.edit().putString(TouchpadShortcut.CUSTOM_PREF, shortcut.encode()).apply();
+                            custom.setSummary(shortcut.label());
+                        });
                 return true;
             });
         }

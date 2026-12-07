@@ -22,13 +22,18 @@ public final class TouchpadShortcut {
         this.modifiers = modifiers;
     }
 
-    public static TouchpadShortcut fromEvent(KeyEvent event) {
+    public static TouchpadShortcut fromKeyState(int keyCode, int metaState, Integer heldCommandKey) {
+        if (heldCommandKey != null) {
+            metaState = CommandKeyMapping.filterMetaState(metaState, heldCommandKey);
+        }
         int modifiers = 0;
-        if (event.isCtrlPressed()) modifiers |= KeyboardPacket.MODIFIER_CTRL;
-        if (event.isShiftPressed()) modifiers |= KeyboardPacket.MODIFIER_SHIFT;
-        if (event.isAltPressed()) modifiers |= KeyboardPacket.MODIFIER_ALT;
-        if (event.isMetaPressed()) modifiers |= KeyboardPacket.MODIFIER_META;
-        return create(event.getKeyCode(), modifiers);
+        if ((metaState & KeyEvent.META_CTRL_ON) != 0) modifiers |= KeyboardPacket.MODIFIER_CTRL;
+        if ((metaState & KeyEvent.META_SHIFT_ON) != 0) modifiers |= KeyboardPacket.MODIFIER_SHIFT;
+        if ((metaState & KeyEvent.META_ALT_ON) != 0) modifiers |= KeyboardPacket.MODIFIER_ALT;
+        if ((metaState & KeyEvent.META_META_ON) != 0 || heldCommandKey != null) {
+            modifiers |= KeyboardPacket.MODIFIER_META;
+        }
+        return create(keyCode, modifiers);
     }
 
     public static TouchpadShortcut parse(String value) {
@@ -45,7 +50,7 @@ public final class TouchpadShortcut {
         return null;
     }
 
-    private static TouchpadShortcut create(int keyCode, int modifiers) {
+    public static TouchpadShortcut create(int keyCode, int modifiers) {
         if (keyCode <= 0 || keyCode > Short.MAX_VALUE || (modifiers & ~ALL_MODIFIERS) != 0 ||
                 KeyboardTranslator.translateQwertyKeyCode(keyCode) == 0) {
             return null;
@@ -74,6 +79,10 @@ public final class TouchpadShortcut {
                 ((modifiers & KeyboardPacket.MODIFIER_SHIFT) != 0 ? "Shift+" : "") +
                 ((modifiers & KeyboardPacket.MODIFIER_ALT) != 0 ? "Alt+" : "") +
                 ((modifiers & KeyboardPacket.MODIFIER_META) != 0 ? "Command+" : "") +
-                KeyEvent.keyCodeToString(keyCode).replaceFirst("^KEYCODE_", "");
+                keyLabel(keyCode);
+    }
+
+    public static String keyLabel(int keyCode) {
+        return KeyEvent.keyCodeToString(keyCode).replaceFirst("^KEYCODE_", "");
     }
 }

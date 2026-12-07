@@ -257,7 +257,8 @@
     <string name="touchpad_pinch_launchpad">启动台（Launchpad）</string>
     <string name="touchpad_pinch_none">无</string>
     <string name="title_touchpad_pinch_shortcut">自定义快捷键</string>
-    <string name="summary_touchpad_pinch_shortcut">请在外接键盘上按下快捷键。系统快捷键可能被 Android 拦截。</string>
+    <string name="summary_touchpad_pinch_shortcut">可在外接键盘上按下快捷键，也可在下方勾选修饰键并选择按键。若快捷键被 Android 拦截，请手动选择。</string>
+    <string name="touchpad_shortcut_choose_key">选择按键</string>
     <string name="title_swap_mouse_buttons">交换鼠标左右键</string>
     <string name="title_root_raw_input">Root 原始输入</string>
     <string name="title_input_diagnostics">输入诊断</string>
